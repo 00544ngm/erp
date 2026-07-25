@@ -15,10 +15,20 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def column_exists(table: str, column: str) -> bool:
+    from sqlalchemy import inspect
+    conn = op.get_bind()
+    inspector = inspect(conn)
+    cols = [c['name'] for c in inspector.get_columns(table)]
+    return column in cols
+
+
 def upgrade() -> None:
-    # 删除 purchase_order 的运费/其他费用字段
-    op.drop_column('purchase_order', 'other_cost')
-    op.drop_column('purchase_order', 'freight_cost')
+    # 删除 purchase_order 的运费/其他费用字段（部分环境可能没有这些列）
+    if column_exists('purchase_order', 'other_cost'):
+        op.drop_column('purchase_order', 'other_cost')
+    if column_exists('purchase_order', 'freight_cost'):
+        op.drop_column('purchase_order', 'freight_cost')
     # 创建 freight_settlement 表
     op.create_table('freight_settlement',
         sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
