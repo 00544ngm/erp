@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session, joinedload
 from typing import Optional
 from datetime import date, timedelta, datetime
+import secrets
 
 from app.database import get_db
 from app.auth import get_current_user, require_permission
@@ -10,13 +11,15 @@ from app.models.common import Supplier
 from app.models.finance import Payable
 from app.models.inventory import StockEntry, Warehouse
 from app.models.purchase import PurchaseOrder, PurchaseOrderItem
-from app.schemas.purchase import PurchaseOrderCreate
+from app.schemas import StatusUpdate, MsgResponse, StatusMsgResponse, PaginatedResponse
+from app.schemas.purchase import PurchaseOrderCreate, PurchaseOrderFullOut, ImportPreviewResponse
 from app.services.excel_import import parse_workbook, resolve_item_id, get_or_create_item
+from app.api.audit import log_audit
 
 router = APIRouter()
 
 
-@router.get("/orders")
+@router.get("/orders", response_model=PaginatedResponse[PurchaseOrderFullOut])
 def list_orders(
     keyword: Optional[str] = None,
     status: Optional[str] = None,
@@ -51,7 +54,7 @@ def list_orders(
     return {"data": [_format_order(o) for o in orders], "total": total}
 
 
-@router.post("/orders/import-preview")
+@router.post("/orders/import-preview", response_model=ImportPreviewResponse)
 def import_preview(file: UploadFile = File(...), db: Session = Depends(get_db),
     user: User = Depends(get_current_user)):
     """解析 Excel 文件，返回预览数据"""
@@ -83,7 +86,7 @@ def import_preview(file: UploadFile = File(...), db: Session = Depends(get_db),
     return {"data": rows, "total": len(rows)}
 
 
-@router.get("/orders/{order_id}")
+@router.get("/orders/{order_id}", response_model=PurchaseOrderFullOut)
 def get_order(order_id: int, db: Session = Depends(get_db),
     user: User = Depends(get_current_user)):
     order = db.query(PurchaseOrder).options(
@@ -96,10 +99,10 @@ def get_order(order_id: int, db: Session = Depends(get_db),
     return _format_order(order)
 
 
-@router.post("/orders")
+@router.post("/orders", response_model=PurchaseOrderFullOut)
 def create_order(order: PurchaseOrderCreate, db: Session = Depends(get_db),
     user: User = Depends(require_permission("purchase.create"))):
-    order_no = f"PO{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+    order_no = f"PO{datetime.now().strftime('%Y%m%d%H%M%S%f')}{secrets.token_hex(2)}"
 
     db_order = PurchaseOrder(
         order_no=order_no,
@@ -151,12 +154,14 @@ def create_order(order: PurchaseOrderCreate, db: Session = Depends(get_db),
 
     db_order.total_amount = total
     db.add(db_order)
+    db.flush()
+    log_audit(db, user, "create", "purchase_order", db_order.id, f"创建采购单 {db_order.order_no}")
     db.commit()
     db.refresh(db_order)
     return _format_order(db_order)
 
 
-@router.put("/orders/{order_id}")
+@router.put("/orders/{order_id}", response_model=PurchaseOrderFullOut)
 def update_order(order_id: int, order: PurchaseOrderCreate, db: Session = Depends(get_db),
     user: User = Depends(require_permission("purchase.edit"))):
     db_order = db.query(PurchaseOrder).filter(PurchaseOrder.id == order_id).first()
@@ -214,6 +219,7 @@ def update_order(order_id: int, order: PurchaseOrderCreate, db: Session = Depend
         db.add(db_item)
 
     db_order.total_amount = total
+    log_audit(db, user, "update", "purchase_order", order_id, f"编辑采购单 {db_order.order_no}")
     db.commit()
     return _format_order(db_order)
 
@@ -249,7 +255,7 @@ def _format_order(order: PurchaseOrder) -> dict:
             "item_material": oi.item_material or (item.material if item else None),
             "item_origin": oi.item_origin or (item.origin if item else None),
             "item_standard": oi.item_standard or (item.standard if item else None),
-            "item_theoretical_weight": oi.item_theoretical_weight if oi.item_theoretical_weight is not None else (item.theoretical_weight if item else None),
+            "item_theoretical_weight": oi.item_theoretical_weight,
         })
     supplier_name = order.supplier.name if order.supplier else None
     return {
@@ -266,7 +272,7 @@ def _format_order(order: PurchaseOrder) -> dict:
     }
 
 
-@router.delete("/orders/{order_id}")
+@router.delete("/orders/{order_id}", response_model=MsgResponse)
 def delete_order(order_id: int, db: Session = Depends(get_db),
     user: User = Depends(require_permission("purchase.delete"))):
     order = db.query(PurchaseOrder).filter(PurchaseOrder.id == order_id).first()
@@ -275,25 +281,29 @@ def delete_order(order_id: int, db: Session = Depends(get_db),
     if order.status != "draft":
         raise HTTPException(400, "只能删除草稿状态的订单")
     db.delete(order)
+    log_audit(db, user, "delete", "purchase_order", order_id, f"删除采购单 {order.order_no}")
     db.commit()
     return {"msg": "ok"}
 
 
-@router.put("/orders/{order_id}/status")
-def update_order_status(order_id: int, data: dict, db: Session = Depends(get_db),
+@router.put("/orders/{order_id}/status", response_model=StatusMsgResponse)
+def update_order_status(order_id: int, data: StatusUpdate, db: Session = Depends(get_db),
     user: User = Depends(require_permission("purchase.confirm"))):
     order = db.query(PurchaseOrder).filter(PurchaseOrder.id == order_id).first()
     if not order:
         raise HTTPException(404, "订单不存在")
 
     old_status = order.status
-    new_status = data.get("status")
+    new_status = data.status
     if new_status not in ("draft", "confirmed", "received", "cancelled"):
         raise HTTPException(400, f"无效状态: {new_status}")
 
     # 禁止从终端状态回流
     if old_status in ("cancelled", "received"):
-        raise HTTPException(400, f"已{ '取消' if old_status == 'cancelled' else '入库' }的订单无法变更状态")
+        raise HTTPException(400, f"已{'取消' if old_status == 'cancelled' else '入库'}的订单无法变更状态")
+    # 禁止从已确认回退到草稿
+    if old_status == "confirmed" and new_status == "draft":
+        raise HTTPException(400, "已确认的订单无法回退到草稿状态")
 
     order.status = new_status
 
@@ -326,12 +336,16 @@ def update_order_status(order_id: int, data: dict, db: Session = Depends(get_db)
                     entry_type="inbound",
                     warehouse_id=item.warehouse_id,
                     item_id=item.item_id,
-                    quantity=item.quantity,
-                    unit=item.unit,
+                    quantity=item.total_weight or 0,
+                    unit="kg",
                     ref_order_type="purchase",
                     ref_order_id=order.id,
                 )
                 db.add(entry)
 
+    db.commit()
+    action_labels = {"confirmed": "确认", "received": "入库", "cancelled": "取消"}
+    label = action_labels.get(new_status, new_status)
+    log_audit(db, user, new_status, "purchase_order", order_id, f"{label}采购单 {order.order_no}")
     db.commit()
     return {"msg": "ok", "status": new_status}

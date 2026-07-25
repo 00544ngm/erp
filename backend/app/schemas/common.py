@@ -2,6 +2,8 @@ from pydantic import BaseModel
 from datetime import date
 from typing import Optional
 
+from app.schemas import UserRoleBrief
+
 
 class CustomerCreate(BaseModel):
     code: str
@@ -63,3 +65,24 @@ class DictEntryCreate(BaseModel):
 class DictEntryUpdate(BaseModel):
     label: Optional[str] = None
     sort_order: Optional[int] = None
+
+
+class DictEntryOut(BaseModel):
+    id: int
+    dict_type: str
+    label: str
+    sort_order: int
+    is_active: bool
+    model_config = {"from_attributes": True}
+
+
+class DictSeedResponse(BaseModel):
+    msg: str
+    inserted: int
+
+
+class UserProfile(BaseModel):
+    id: int
+    username: str
+    display_name: str
+    roles: list[UserRoleBrief]

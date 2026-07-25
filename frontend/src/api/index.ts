@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios, { isAxiosError } from 'axios'
 import { ElMessage } from 'element-plus'
 
 const api = axios.create({
@@ -29,7 +29,17 @@ api.interceptors.response.use(
       ElMessage.error('无权限执行该操作')
     }
     return Promise.reject(err)
-  }
+  },
 )
+
+export function getErrMsg(e: unknown, fallback = '操作失败'): string {
+  if (isAxiosError(e)) {
+    return e.response?.data?.detail || e.message
+  }
+  if (e instanceof Error) {
+    return e.message
+  }
+  return fallback
+}
 
 export default api

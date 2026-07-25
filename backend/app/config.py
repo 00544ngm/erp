@@ -1,4 +1,5 @@
 from pydantic_settings import BaseSettings
+from pydantic import field_validator
 
 
 class Settings(BaseSettings):
@@ -8,9 +9,19 @@ class Settings(BaseSettings):
     DB_PASSWORD: str = "postgres"
     DB_NAME: str = "steel_erp"
 
-    SECRET_KEY: str = "your-secret-key-change-in-production"
+    SECRET_KEY: str = ""
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
+    CORS_ORIGINS: str = "http://localhost:5173"
+
+    @field_validator("SECRET_KEY")
+    @classmethod
+    def check_secret_key(cls, v: str) -> str:
+        if not v or v in ("your-secret-key-change-in-production", "change-me"):
+            raise ValueError(
+                "SECRET_KEY 未设置！请在 .env 文件中设置 SECRET_KEY=your-strong-random-key"
+            )
+        return v
 
     @property
     def DATABASE_URL(self) -> str:

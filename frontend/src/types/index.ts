@@ -69,6 +69,19 @@ export interface StockEntry {
   created_at?: string
 }
 
+export interface StockItem {
+  item_id: number
+  item_code: string
+  item_name: string
+  item_spec?: string
+  item_category?: string
+  item_material?: string
+  warehouse_id: number
+  warehouse_name: string
+  quantity: number
+  unit: string
+}
+
 // ─── 采购单 ────────────────────────────────────────────────
 export interface PurchaseOrderItem {
   id?: number
@@ -238,4 +251,48 @@ export interface DictEntry {
   label: string
   sort_order?: number
   is_active?: boolean
+}
+
+// ─── 通用 ──────────────────────────────────────────────────
+export type DateRange = [string, string] | null
+
+export interface ImportPreviewRow {
+  item_name?: string
+  item_spec?: string
+  item_category?: string
+  item_material?: string
+  item_origin?: string
+  item_standard?: string
+  item_theoretical_weight?: number
+  warehouse_name?: string
+  warehouse_id?: number
+  item_id?: number
+  item_matched?: boolean
+  package_no?: string
+  actual_weight?: number
+  quantity?: number
+  unit?: string
+  pricing_standard?: string
+  total_weight?: number
+  taxed_unit_price?: number
+  taxed_amount?: number
+  untaxed_unit_price?: number
+  untaxed_amount?: number
+  tax_amount?: number
+  non_tax_amount?: number
+  contract_no?: string
+  remark?: string
+  [key: string]: unknown
+}
+
+export interface AuditLog {
+  id: number
+  user_id: number
+  username: string
+  action: string
+  resource_type: string
+  resource_id?: number
+  detail?: string
+  ip_address?: string
+  created_at?: string
 }

@@ -5,14 +5,18 @@ from app.database import get_db
 from app.auth import hash_password, get_current_user, require_permission
 from app.models import User, UserRole
 from app.models.auth import Role, Permission, RolePermission
-from app.schemas.system import UserCreate, UserUpdate, RoleCreate, RoleUpdate
+from app.schemas import MsgResponse, MsgIdResponse, DataResponse
+from app.schemas.system import (
+    UserCreate, UserUpdate, RoleCreate, RoleUpdate, RoleIdsUpdate, PermissionIdsUpdate,
+    UserManageOut, RoleManageOut, PermissionOut,
+)
 
 router = APIRouter()
 
 
 # ─── 用户管理 ──────────────────────────────────────────────
 
-@router.get("/users")
+@router.get("/users", response_model=DataResponse[UserManageOut])
 def list_users(db: Session = Depends(get_db), user: User = Depends(require_permission("system.user"))):
     users = db.query(User).options(joinedload(User.roles)).order_by(User.id).all()
     result = []
@@ -28,7 +32,7 @@ def list_users(db: Session = Depends(get_db), user: User = Depends(require_permi
     return {"data": result}
 
 
-@router.post("/users", status_code=201)
+@router.post("/users", status_code=201, response_model=MsgIdResponse)
 def create_user(data: UserCreate, db: Session = Depends(get_db), user: User = Depends(require_permission("system.user"))):
     exists = db.query(User).filter(User.username == data.username).first()
     if exists:
@@ -45,7 +49,7 @@ def create_user(data: UserCreate, db: Session = Depends(get_db), user: User = De
     return {"msg": "ok", "id": db_user.id}
 
 
-@router.put("/users/{user_id}")
+@router.put("/users/{user_id}", response_model=MsgResponse)
 def update_user(user_id: int, data: UserUpdate, db: Session = Depends(get_db), user: User = Depends(require_permission("system.user"))):
     db_user = db.query(User).filter(User.id == user_id).first()
     if not db_user:
@@ -59,7 +63,7 @@ def update_user(user_id: int, data: UserUpdate, db: Session = Depends(get_db), u
     return {"msg": "ok"}
 
 
-@router.delete("/users/{user_id}")
+@router.delete("/users/{user_id}", response_model=MsgResponse)
 def delete_user(user_id: int, db: Session = Depends(get_db), user: User = Depends(require_permission("system.user"))):
     if user_id == user.id:
         raise HTTPException(400, "不能删除自己")
@@ -71,13 +75,13 @@ def delete_user(user_id: int, db: Session = Depends(get_db), user: User = Depend
     return {"msg": "ok"}
 
 
-@router.put("/users/{user_id}/roles")
-def set_user_roles(user_id: int, data: dict, db: Session = Depends(get_db), user: User = Depends(require_permission("system.user"))):
+@router.put("/users/{user_id}/roles", response_model=MsgResponse)
+def set_user_roles(user_id: int, data: RoleIdsUpdate, db: Session = Depends(get_db), user: User = Depends(require_permission("system.user"))):
     db_user = db.query(User).filter(User.id == user_id).first()
     if not db_user:
         raise HTTPException(404, "用户不存在")
     db.query(UserRole).filter(UserRole.user_id == user_id).delete()
-    for rid in data.get("role_ids", []):
+    for rid in data.role_ids:
         db.add(UserRole(user_id=user_id, role_id=rid))
     db.commit()
     return {"msg": "ok"}
@@ -85,7 +89,7 @@ def set_user_roles(user_id: int, data: dict, db: Session = Depends(get_db), user
 
 # ─── 角色管理 ──────────────────────────────────────────────
 
-@router.get("/roles")
+@router.get("/roles", response_model=DataResponse[RoleManageOut])
 def list_roles(db: Session = Depends(get_db), user: User = Depends(require_permission("system.role"))):
     roles = db.query(Role).options(joinedload(Role.permissions)).order_by(Role.id).all()
     result = []
@@ -95,13 +99,13 @@ def list_roles(db: Session = Depends(get_db), user: User = Depends(require_permi
             "name": r.name,
             "code": r.code,
             "description": r.description,
-            "is_active": r.is_active,
+            "is_active": True if r.is_active is None else r.is_active,
             "permissions": [{"id": rp.permission.id, "code": rp.permission.code, "name": rp.permission.name} for rp in r.permissions],
         })
     return {"data": result}
 
 
-@router.post("/roles", status_code=201)
+@router.post("/roles", status_code=201, response_model=MsgIdResponse)
 def create_role(data: RoleCreate, db: Session = Depends(get_db), user: User = Depends(require_permission("system.role"))):
     exists = db.query(Role).filter(Role.code == data.code).first()
     if exists:
@@ -113,7 +117,7 @@ def create_role(data: RoleCreate, db: Session = Depends(get_db), user: User = De
     return {"msg": "ok", "id": db_role.id}
 
 
-@router.put("/roles/{role_id}")
+@router.put("/roles/{role_id}", response_model=MsgResponse)
 def update_role(role_id: int, data: RoleUpdate, db: Session = Depends(get_db), user: User = Depends(require_permission("system.role"))):
     db_role = db.query(Role).filter(Role.id == role_id).first()
     if not db_role:
@@ -124,7 +128,7 @@ def update_role(role_id: int, data: RoleUpdate, db: Session = Depends(get_db), u
     return {"msg": "ok"}
 
 
-@router.delete("/roles/{role_id}")
+@router.delete("/roles/{role_id}", response_model=MsgResponse)
 def delete_role(role_id: int, db: Session = Depends(get_db), user: User = Depends(require_permission("system.role"))):
     db_role = db.query(Role).filter(Role.id == role_id).first()
     if not db_role:
@@ -136,13 +140,13 @@ def delete_role(role_id: int, db: Session = Depends(get_db), user: User = Depend
     return {"msg": "ok"}
 
 
-@router.put("/roles/{role_id}/permissions")
-def set_role_permissions(role_id: int, data: dict, db: Session = Depends(get_db), user: User = Depends(require_permission("system.role"))):
+@router.put("/roles/{role_id}/permissions", response_model=MsgResponse)
+def set_role_permissions(role_id: int, data: PermissionIdsUpdate, db: Session = Depends(get_db), user: User = Depends(require_permission("system.role"))):
     db_role = db.query(Role).filter(Role.id == role_id).first()
     if not db_role:
         raise HTTPException(404, "角色不存在")
     db.query(RolePermission).filter(RolePermission.role_id == role_id).delete()
-    for pid in data.get("permission_ids", []):
+    for pid in data.permission_ids:
         db.add(RolePermission(role_id=role_id, permission_id=pid))
     db.commit()
     return {"msg": "ok"}
@@ -150,7 +154,7 @@ def set_role_permissions(role_id: int, data: dict, db: Session = Depends(get_db)
 
 # ─── 权限查询 ──────────────────────────────────────────────
 
-@router.get("/permissions")
+@router.get("/permissions", response_model=DataResponse[PermissionOut])
 def list_permissions(db: Session = Depends(get_db), user: User = Depends(require_permission("system.role"))):
     perms = db.query(Permission).order_by(Permission.code).all()
     return {"data": [{"id": p.id, "code": p.code, "name": p.name} for p in perms]}

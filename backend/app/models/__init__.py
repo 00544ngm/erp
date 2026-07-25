@@ -7,6 +7,7 @@ from app.models.inventory import Item, Warehouse, StockEntry  # noqa: F401
 from app.models.purchase import PurchaseOrder, PurchaseOrderItem  # noqa: F401
 from app.models.sale import SalesOrder, SalesOrderItem  # noqa: F401
 from app.models.finance import Receivable, Payable  # noqa: F401
+from app.models.audit import AuditLog  # noqa: F401
 
 
 from sqlalchemy import Column, Integer, String, Boolean, DateTime, func, ForeignKey

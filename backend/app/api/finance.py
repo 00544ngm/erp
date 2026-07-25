@@ -7,14 +7,16 @@ from sqlalchemy import func
 from app.database import get_db
 from app.auth import get_current_user, require_permission
 from app.models import User
-from app.schemas.finance import PaymentCreate
+from app.schemas import MsgResponse, PaginatedResponse
+from app.schemas.finance import PaymentCreate, AccountSummary, ReceivableOut, PayableOut
+from app.api.audit import log_audit
 from app.models.common import Customer, Supplier
 from app.models.finance import Receivable, Payable
 
 router = APIRouter()
 
 
-@router.get("/summary")
+@router.get("/summary", response_model=AccountSummary)
 def get_summary(db: Session = Depends(get_db),
     user: User = Depends(require_permission("finance.view"))):
     total_receivable = db.query(func.coalesce(func.sum(Receivable.total_amount), 0)).filter(
@@ -75,7 +77,7 @@ def get_summary(db: Session = Depends(get_db),
     }
 
 
-@router.get("/receivable")
+@router.get("/receivable", response_model=PaginatedResponse[ReceivableOut])
 def list_receivable(
     keyword: Optional[str] = None,
     status: Optional[str] = None,
@@ -128,7 +130,7 @@ def list_receivable(
     return {"data": result, "total": total}
 
 
-@router.get("/payable")
+@router.get("/payable", response_model=PaginatedResponse[PayableOut])
 def list_payable(
     keyword: Optional[str] = None,
     status: Optional[str] = None,
@@ -181,7 +183,7 @@ def list_payable(
     return {"data": result, "total": total}
 
 
-@router.post("/receivable/{receivable_id}/pay")
+@router.post("/receivable/{receivable_id}/pay", response_model=MsgResponse)
 def pay_receivable(receivable_id: int, data: PaymentCreate, db: Session = Depends(get_db),
     user: User = Depends(require_permission("finance.pay"))):
     item = db.query(Receivable).filter(Receivable.id == receivable_id).first()
@@ -195,11 +197,12 @@ def pay_receivable(receivable_id: int, data: PaymentCreate, db: Session = Depend
     item.paid_amount = float(item.paid_amount or 0) + amount
     item.balance = float(item.balance or 0) - amount
     item.status = "paid" if float(item.balance or 0) <= 0 else "partial"
+    log_audit(db, user, "pay", "receivable", receivable_id, f"收款 ¥{amount:.2f}，单据 {item.voucher_no}")
     db.commit()
     return {"msg": "ok"}
 
 
-@router.post("/payable/{payable_id}/pay")
+@router.post("/payable/{payable_id}/pay", response_model=MsgResponse)
 def pay_payable(payable_id: int, data: PaymentCreate, db: Session = Depends(get_db),
     user: User = Depends(require_permission("finance.pay"))):
     item = db.query(Payable).filter(Payable.id == payable_id).first()
@@ -213,5 +216,6 @@ def pay_payable(payable_id: int, data: PaymentCreate, db: Session = Depends(get_
     item.paid_amount = float(item.paid_amount or 0) + amount
     item.balance = float(item.balance or 0) - amount
     item.status = "paid" if float(item.balance or 0) <= 0 else "partial"
+    log_audit(db, user, "pay", "payable", payable_id, f"付款 ¥{amount:.2f}，单据 {item.voucher_no}")
     db.commit()
     return {"msg": "ok"}

@@ -7,12 +7,17 @@ from app.database import get_db
 from app.auth import get_current_user, require_permission
 from app.models import User
 from app.models.inventory import Item, Warehouse, StockEntry
-from app.schemas.inventory import ItemCreate, ItemUpdate, WarehouseCreate, WarehouseUpdate
+from app.schemas import MsgResponse, MsgIdResponse, PaginatedResponse, DataResponse
+from app.schemas.inventory import (
+    ItemCreate, ItemUpdate, ItemOut,
+    WarehouseCreate, WarehouseUpdate, WarehouseOut,
+    StockItemOut, StockTransactionOut,
+)
 
 router = APIRouter()
 
 
-@router.get("/items")
+@router.get("/items", response_model=PaginatedResponse[ItemOut])
 def list_items(
     keyword: Optional[str] = None,
     category: Optional[str] = None,
@@ -35,7 +40,7 @@ def list_items(
     return {"data": items, "total": total}
 
 
-@router.post("/items", status_code=201)
+@router.post("/items", status_code=201, response_model=MsgIdResponse)
 def create_item(item: ItemCreate, db: Session = Depends(get_db), user: User = Depends(require_permission("inventory.manage"))):
     exists = db.query(Item).filter(Item.code == item.code).first()
     if exists:
@@ -47,7 +52,7 @@ def create_item(item: ItemCreate, db: Session = Depends(get_db), user: User = De
     return {"msg": "ok", "id": db_item.id}
 
 
-@router.get("/items/{item_id}")
+@router.get("/items/{item_id}", response_model=ItemOut)
 def get_item(item_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     item = db.query(Item).filter(Item.id == item_id).first()
     if not item:
@@ -55,7 +60,7 @@ def get_item(item_id: int, db: Session = Depends(get_db), user: User = Depends(g
     return item
 
 
-@router.put("/items/{item_id}")
+@router.put("/items/{item_id}", response_model=MsgResponse)
 def update_item(item_id: int, data: ItemUpdate, db: Session = Depends(get_db), user: User = Depends(require_permission("inventory.manage"))):
     item = db.query(Item).filter(Item.id == item_id).first()
     if not item:
@@ -66,13 +71,13 @@ def update_item(item_id: int, data: ItemUpdate, db: Session = Depends(get_db), u
     return {"msg": "ok"}
 
 
-@router.get("/warehouses")
+@router.get("/warehouses", response_model=DataResponse[WarehouseOut])
 def list_warehouses(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     whs = db.query(Warehouse).filter(Warehouse.is_active == True).order_by(Warehouse.code).all()
     return {"data": whs}
 
 
-@router.post("/warehouses", status_code=201)
+@router.post("/warehouses", status_code=201, response_model=MsgIdResponse)
 def create_warehouse(data: WarehouseCreate, db: Session = Depends(get_db), user: User = Depends(require_permission("inventory.manage"))):
     db_obj = Warehouse(**data.model_dump())
     db.add(db_obj)
@@ -81,7 +86,7 @@ def create_warehouse(data: WarehouseCreate, db: Session = Depends(get_db), user:
     return {"msg": "ok", "id": db_obj.id}
 
 
-@router.put("/warehouses/{warehouse_id}")
+@router.put("/warehouses/{warehouse_id}", response_model=MsgResponse)
 def update_warehouse(warehouse_id: int, data: WarehouseUpdate, db: Session = Depends(get_db), user: User = Depends(require_permission("inventory.manage"))):
     obj = db.query(Warehouse).filter(Warehouse.id == warehouse_id).first()
     if not obj:
@@ -92,17 +97,20 @@ def update_warehouse(warehouse_id: int, data: WarehouseUpdate, db: Session = Dep
     return {"msg": "ok"}
 
 
-@router.delete("/warehouses/{warehouse_id}")
+@router.delete("/warehouses/{warehouse_id}", response_model=MsgResponse)
 def delete_warehouse(warehouse_id: int, db: Session = Depends(get_db), user: User = Depends(require_permission("inventory.manage"))):
     obj = db.query(Warehouse).filter(Warehouse.id == warehouse_id).first()
     if not obj:
         raise HTTPException(404, "仓库不存在")
+    stock_count = db.query(StockEntry).filter(StockEntry.warehouse_id == warehouse_id).count()
+    if stock_count > 0:
+        raise HTTPException(400, f"该仓库下存在 {stock_count} 条库存记录，无法删除")
     db.delete(obj)
     db.commit()
     return {"msg": "ok"}
 
 
-@router.get("/stock")
+@router.get("/stock", response_model=PaginatedResponse[StockItemOut])
 def list_stock(
     keyword: Optional[str] = None,
     warehouse_id: Optional[int] = None,
@@ -153,10 +161,10 @@ def list_stock(
     return {"data": result, "total": len(result)}
 
 
-@router.get("/stock/transactions")
+@router.get("/stock/transactions", response_model=PaginatedResponse[StockTransactionOut])
 def list_stock_transactions(
-    item_id: int = None,
-    warehouse_id: int = None,
+    item_id: Optional[int] = None,
+    warehouse_id: Optional[int] = None,
     page: int = 1,
     page_size: int = 50,
     db: Session = Depends(get_db),

@@ -1,22 +1,40 @@
 <template>
   <el-card>
     <template #header>
-      <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="display: flex; justify-content: space-between; align-items: center">
         <span>应收款</span>
         <el-button @click="exportExcel">导出 Excel</el-button>
       </div>
     </template>
-    <div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap">
-      <el-input v-model="searchKeyword" placeholder="搜索客户/单据号" clearable style="width:200px" @clear="applyFilter" @keyup.enter="applyFilter" />
-      <el-select v-model="searchStatus" placeholder="状态" clearable style="width:120px" @change="applyFilter">
+    <div style="margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap">
+      <el-input
+        v-model="searchKeyword"
+        placeholder="搜索客户/单据号"
+        clearable
+        style="width: 200px"
+        @clear="applyFilter"
+        @keyup.enter="applyFilter"
+      />
+      <el-select v-model="searchStatus" placeholder="状态" clearable style="width: 120px" @change="applyFilter">
         <el-option label="未收款" value="unpaid" />
         <el-option label="部分收款" value="partial" />
         <el-option label="已收清" value="paid" />
       </el-select>
-      <el-date-picker v-model="searchDateRange" type="daterange" range-separator="至" start-placeholder="到期日起" end-placeholder="到期日止" style="width:240px" @change="applyFilter" />
-      <el-button @click="searchKeyword=''; searchStatus=''; searchDateRange=null; applyFilter()">重置</el-button>
+      <el-date-picker
+        v-model="searchDateRange"
+        type="daterange"
+        range-separator="至"
+        start-placeholder="到期日起"
+        end-placeholder="到期日止"
+        style="width: 240px"
+        @change="applyFilter"
+      />
+      <el-button
+        @click="searchKeyword = ''; searchStatus = ''; searchDateRange = null; applyFilter()"
+        >重置</el-button
+      >
     </div>
-    <el-table :data="list" border stripe v-loading="loading" @row-click="showDetail">
+    <el-table v-loading="loading" :data="list" border stripe @row-click="showDetail">
       <el-table-column prop="voucher_no" label="单据号" width="150" />
       <el-table-column prop="customer_name" label="客户" min-width="120" />
       <el-table-column prop="order_no" label="关联订单" width="150" />
@@ -39,7 +57,7 @@
       </el-table-column>
       <el-table-column label="操作" width="100" fixed="right">
         <template #default="{ row }">
-          <el-button type="primary" link :disabled="row.status === 'paid'" @click.stop="openPay(row)">收款</el-button>
+          <el-button type="primary" link :disabled="row.status === 'paid' || !row.balance" @click.stop="openPay(row)">收款</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -62,9 +80,15 @@
           <el-descriptions-item label="已收金额">¥{{ payRow.paid_amount?.toFixed(2) }}</el-descriptions-item>
           <el-descriptions-item label="剩余余额">¥{{ payRow.balance?.toFixed(2) }}</el-descriptions-item>
         </el-descriptions>
-        <el-form :model="payForm" style="margin-top:16px">
+        <el-form :model="payForm" style="margin-top: 16px">
           <el-form-item label="收款金额" required>
-            <el-input-number v-model="payForm.amount" :min="0.01" :max="payRow.balance" :precision="2" style="width:100%" />
+            <el-input-number
+              v-model="payForm.amount"
+              :min="0.01"
+              :max="payRow.balance"
+              :precision="2"
+              style="width: 100%"
+            />
           </el-form-item>
         </el-form>
       </div>
@@ -82,7 +106,9 @@
           <el-descriptions-item label="客户">{{ detailRow?.customer_name }}</el-descriptions-item>
           <el-descriptions-item label="到期日">{{ detailRow?.due_date }}</el-descriptions-item>
           <el-descriptions-item label="状态">
-            <el-tag :type="detailRow?.status === 'paid' ? 'success' : detailRow?.status === 'partial' ? 'warning' : 'info'">
+            <el-tag
+              :type="detailRow?.status === 'paid' ? 'success' : detailRow?.status === 'partial' ? 'warning' : 'info'"
+            >
               {{ detailRow?.status === 'paid' ? '已收清' : detailRow?.status === 'partial' ? '部分收款' : '未收款' }}
             </el-tag>
           </el-descriptions-item>
@@ -90,7 +116,7 @@
           <el-descriptions-item label="已收金额">¥{{ detailRow?.paid_amount?.toFixed(2) }}</el-descriptions-item>
           <el-descriptions-item label="余额">¥{{ detailRow?.balance?.toFixed(2) }}</el-descriptions-item>
         </el-descriptions>
-        <h4 style="margin:16px 0 8px">关联销售单 #{{ detailOrder.order_no }}</h4>
+        <h4 style="margin: 16px 0 8px">关联销售单 #{{ detailOrder.order_no }}</h4>
         <el-table :data="detailOrder.items" border stripe max-height="50vh">
           <el-table-column type="index" label="#" width="50" />
           <el-table-column prop="item_category" label="类别" width="70" />
@@ -114,9 +140,10 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import api from '@/api'
+import { ElMessage } from 'element-plus'
+import api, { getErrMsg } from '@/api'
 import { exportToExcel } from '@/utils/exportToExcel'
-import type { Receivable, SalesOrder } from '@/types'
+import type { Receivable, SalesOrder, DateRange } from '@/types'
 
 const list = ref<Receivable[]>([])
 const loading = ref(false)
@@ -127,7 +154,7 @@ const payForm = ref({ amount: 0 })
 
 const searchKeyword = ref('')
 const searchStatus = ref('')
-const searchDateRange = ref<any>(null)
+const searchDateRange = ref<DateRange>(null)
 
 const detailVisible = ref(false)
 const detailRow = ref<Receivable | null>(null)
@@ -145,49 +172,59 @@ function applyFilter() {
 async function fetch() {
   loading.value = true
   try {
-    const params: any = { page: page.value, page_size: pageSize.value }
+    const params: Record<string, string | number | undefined> = { page: page.value, page_size: pageSize.value }
     if (searchKeyword.value) params.keyword = searchKeyword.value
     if (searchStatus.value) params.status = searchStatus.value
     if (searchDateRange.value) {
       params.date_from = searchDateRange.value[0].toISOString().slice(0, 10)
       params.date_to = searchDateRange.value[1].toISOString().slice(0, 10)
     }
-    const res: any = await api.get('/finance/receivable', { params })
+    const res = await api.get('/finance/receivable', { params }) as { data: Receivable[]; total: number }
     list.value = res.data || []
     total.value = res.total || 0
-  } catch (e: any) {
-    ElMessage.error(e?.response?.data?.detail || e?.message || '获取应收款列表失败')
+  } catch (e: unknown) {
+    ElMessage.error(getErrMsg(e, '获取应收款列表失败'))
   } finally {
     loading.value = false
   }
 }
 
 function exportExcel() {
-  exportToExcel(list.value, [
-    { label: '单据号', field: 'voucher_no' },
-    { label: '客户', field: 'customer_name' },
-    { label: '关联订单', field: 'order_no' },
-    { label: '应收金额', field: 'total_amount', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
-    { label: '已收金额', field: 'paid_amount', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
-    { label: '余额', field: 'balance', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
-    { label: '到期日', field: 'due_date' },
-    { label: '状态', field: 'status', formatter: (v: string) => v === 'paid' ? '已收清' : v === 'partial' ? '部分收款' : '未收款' },
-  ], `应收款_${new Date().toISOString().slice(0, 10)}`)
+  exportToExcel(
+    list.value,
+    [
+      { label: '单据号', field: 'voucher_no' },
+      { label: '客户', field: 'customer_name' },
+      { label: '关联订单', field: 'order_no' },
+      { label: '应收金额', field: 'total_amount', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
+      { label: '已收金额', field: 'paid_amount', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
+      { label: '余额', field: 'balance', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
+      { label: '到期日', field: 'due_date' },
+      {
+        label: '状态',
+        field: 'status',
+        formatter: (v: string) => (v === 'paid' ? '已收清' : v === 'partial' ? '部分收款' : '未收款'),
+      },
+    ],
+    `应收款_${new Date().toISOString().slice(0, 10)}`,
+  )
 }
 
-async function showDetail(row: any) {
+async function showDetail(row: Receivable) {
   detailRow.value = row
   detailVisible.value = true
   detailOrder.value = null
   if (row.order_id) {
     try {
-      const res: any = await api.get(`/sale/orders/${row.order_id}`)
+      const res = await api.get(`/sale/orders/${row.order_id}`) as SalesOrder
       detailOrder.value = res
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 }
 
-function openPay(row: any) {
+function openPay(row: Receivable) {
   payRow.value = row
   payForm.value = { amount: row.balance }
   payDialog.value = true
@@ -196,11 +233,11 @@ function openPay(row: any) {
 async function submitPay() {
   paying.value = true
   try {
-    await api.post(`/finance/receivable/${payRow.value.id}/pay`, payForm.value)
+    await api.post(`/finance/receivable/${payRow.value!.id}/pay`, payForm.value)
     payDialog.value = false
     fetch()
-  } catch (e: any) {
-    ElMessage.error(e?.response?.data?.detail || e?.message || '收款失败')
+  } catch (e: unknown) {
+    ElMessage.error(getErrMsg(e, '收款失败'))
   } finally {
     paying.value = false
   }
@@ -210,5 +247,9 @@ onMounted(fetch)
 </script>
 
 <style scoped>
-.pagination-wrap { margin-top: 16px; display: flex; justify-content: flex-end; }
+.pagination-wrap {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
 </style>

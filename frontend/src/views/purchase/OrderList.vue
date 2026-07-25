@@ -9,7 +9,9 @@
             <el-button v-if="!showForm" @click="showImport = true">导入 Excel</el-button>
             <el-button v-if="!showForm" @click="exportExcel">导出 Excel</el-button>
             <template v-else>
-              <el-button type="primary" :loading="saving" @click="saveOrder">{{ editId ? '保存修改' : '保存采购单' }}</el-button>
+              <el-button type="primary" :loading="saving" @click="saveOrder">{{
+                editId ? '保存修改' : '保存采购单'
+              }}</el-button>
               <el-button @click="cancelForm">取消</el-button>
             </template>
           </div>
@@ -18,124 +20,143 @@
 
       <!-- 新增表单 -->
       <template v-if="showForm">
-        <el-card shadow="never" style="margin-bottom:16px;background:#fafafa">
+        <el-card shadow="never" style="margin-bottom: 16px; background: #fafafa">
           <el-form :model="form" label-width="80px">
             <el-row :gutter="32">
               <el-col :span="8">
                 <el-form-item label="供应商" required>
-                  <el-select v-model="form.supplier_id" filterable style="width:100%">
+                  <el-select v-model="form.supplier_id" filterable style="width: 100%">
                     <el-option v-for="s in suppliers" :key="s.id" :label="s.name" :value="s.id" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="8">
                 <el-form-item label="日期">
-                  <el-date-picker v-model="form.order_date" type="date" style="width:100%" />
+                  <el-date-picker v-model="form.order_date" type="date" style="width: 100%" />
                 </el-form-item>
               </el-col>
               <el-col :span="8">
                 <el-form-item label="预计到货">
-                  <el-date-picker v-model="form.expected_date" type="date" style="width:100%" />
+                  <el-date-picker v-model="form.expected_date" type="date" style="width: 100%" />
                 </el-form-item>
               </el-col>
               <el-col :span="24">
                 <el-form-item label="备注">
-                  <el-input v-model="form.remark" type="textarea" rows="2" />
+                  <el-input v-model="form.remark" type="textarea" :rows="2" />
                 </el-form-item>
               </el-col>
             </el-row>
           </el-form>
 
           <el-divider content-position="left">物料信息</el-divider>
-          <el-form :model="itemForm" label-position="top" style="padding:0 4px">
-            <el-row :gutter="32" style="margin-bottom:18px">
+          <el-form :model="itemForm" label-position="top" style="padding: 0 4px">
+            <el-row :gutter="32" style="margin-bottom: 18px">
               <el-col :span="5">
                 <el-form-item label="类别">
-                  <el-select v-model="itemForm.item_category" clearable filterable allow-create style="width:100%">
+                  <el-select v-model="itemForm.item_category" clearable filterable allow-create style="width: 100%">
                     <el-option v-for="c in dictCategory" :key="c.label" :label="c.label" :value="c.label" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="7">
                 <el-form-item label="品名">
-                  <el-select v-model="itemForm.item_id" filterable style="width:100%" @change="onItemChange">
+                  <el-select v-model="itemForm.item_id" filterable style="width: 100%" @change="onItemChange">
                     <el-option v-for="i in allItems" :key="i.id" :label="i.name" :value="i.id" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="5">
                 <el-form-item label="规格">
-                  <el-select v-model="itemForm.item_spec" clearable filterable allow-create style="width:100%">
+                  <el-select v-model="itemForm.item_spec" clearable filterable allow-create style="width: 100%">
                     <el-option v-for="c in dictSpec" :key="c.label" :label="c.label" :value="c.label" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="3">
                 <el-form-item label="材质">
-                  <el-select v-model="itemForm.item_material" clearable filterable allow-create style="width:100%">
+                  <el-select v-model="itemForm.item_material" clearable filterable allow-create style="width: 100%">
                     <el-option v-for="c in dictMaterial" :key="c.label" :label="c.label" :value="c.label" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="4">
                 <el-form-item label="产地">
-                  <el-select v-model="itemForm.item_origin" clearable filterable allow-create style="width:100%">
+                  <el-select v-model="itemForm.item_origin" clearable filterable allow-create style="width: 100%">
                     <el-option v-for="c in dictOrigin" :key="c.label" :label="c.label" :value="c.label" />
                   </el-select>
                 </el-form-item>
               </el-col>
             </el-row>
 
-            <el-row :gutter="32" style="margin-bottom:18px">
+            <el-row :gutter="32" style="margin-bottom: 18px">
               <el-col :span="5">
                 <el-form-item label="标准">
-                  <el-select v-model="itemForm.item_standard" clearable filterable allow-create style="width:100%">
+                  <el-select v-model="itemForm.item_standard" clearable filterable allow-create style="width: 100%">
                     <el-option v-for="c in dictStandard" :key="c.label" :label="c.label" :value="c.label" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="5">
                 <el-form-item label="仓库">
-                  <el-select v-model="itemForm.warehouse_id" clearable style="width:100%">
+                  <el-select v-model="itemForm.warehouse_id" clearable style="width: 100%">
                     <el-option v-for="w in warehouses" :key="w.id" :label="w.name" :value="w.id" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="6">
                 <el-form-item label="卡号/捆包号">
-                  <el-select v-model="itemForm.package_no" filterable allow-create clearable style="width:100%">
-                    <el-option v-for="p in packageNumbers" :key="p" :label="p" :value="p" />
-                  </el-select>
+                  <el-input v-model="itemForm.package_no" clearable style="width: 100%" />
                 </el-form-item>
               </el-col>
               <el-col :span="4">
                 <el-form-item label="理计单重 (kg)">
-                  <el-input-number v-model="itemForm.item_theoretical_weight" :min="0" :precision="3" controls-position="right" style="width:100%" @change="onTheoreticalWeightChange" />
+                  <el-input-number
+                    v-model="itemForm.item_theoretical_weight"
+                    :min="0"
+                    :precision="3"
+                    controls-position="right"
+                    style="width: 100%"
+                    @change="onTheoreticalWeightChange"
+                  />
                 </el-form-item>
               </el-col>
               <el-col :span="4">
                 <el-form-item label="实际单重 (kg)">
-                  <el-input-number v-model="itemForm.actual_weight" :min="0" :precision="3" controls-position="right" style="width:100%" @change="calcTotalWeight" />
+                  <el-input-number
+                    v-model="itemForm.actual_weight"
+                    :min="0"
+                    :precision="3"
+                    controls-position="right"
+                    style="width: 100%"
+                    @change="calcTotalWeight"
+                  />
                 </el-form-item>
               </el-col>
             </el-row>
 
-            <el-row :gutter="32" style="margin-bottom:18px">
+            <el-row :gutter="32" style="margin-bottom: 18px">
               <el-col :span="4">
                 <el-form-item label="数量">
-                  <el-input-number v-model="itemForm.quantity" :min="0" :precision="2" controls-position="right" style="width:100%" @change="calcTotalWeight" />
+                  <el-input-number
+                    v-model="itemForm.quantity"
+                    :min="0"
+                    :precision="2"
+                    controls-position="right"
+                    style="width: 100%"
+                    @change="calcTotalWeight"
+                  />
                 </el-form-item>
               </el-col>
               <el-col :span="4">
                 <el-form-item label="数量单位">
-                  <el-select v-model="itemForm.unit" clearable filterable allow-create style="width:100%">
+                  <el-select v-model="itemForm.unit" clearable filterable allow-create style="width: 100%">
                     <el-option v-for="u in units" :key="u.label" :label="u.label" :value="u.label" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="5">
                 <el-form-item label="计价标准">
-                  <el-select v-model="itemForm.pricing_standard" style="width:100%" @change="calcTotalWeight">
+                  <el-select v-model="itemForm.pricing_standard" style="width: 100%" @change="calcTotalWeight">
                     <el-option label="过磅" value="过磅" /><el-option label="理计" value="理计" />
                   </el-select>
                 </el-form-item>
@@ -145,12 +166,19 @@
               </el-col>
               <el-col :span="6">
                 <el-form-item label="含税单价 (元/kg)">
-                  <el-input-number v-model="itemForm.taxed_unit_price" :min="0" :precision="2" controls-position="right" style="width:100%" @change="calcItem" />
+                  <el-input-number
+                    v-model="itemForm.taxed_unit_price"
+                    :min="0"
+                    :precision="2"
+                    controls-position="right"
+                    style="width: 100%"
+                    @change="calcItem"
+                  />
                 </el-form-item>
               </el-col>
             </el-row>
 
-            <el-row :gutter="32" style="margin-bottom:18px">
+            <el-row :gutter="32" style="margin-bottom: 18px">
               <el-col :span="4">
                 <el-form-item label="含税金额">¥{{ (itemForm.taxed_amount || 0).toFixed(2) }}</el-form-item>
               </el-col>
@@ -178,17 +206,17 @@
               </el-col>
             </el-row>
           </el-form>
-          <div style="display:flex;gap:12px;margin-top:18px">
+          <div style="display: flex; gap: 12px; margin-top: 18px">
             <el-button type="primary" @click="addItem">＋ 新增明细行</el-button>
             <el-button @click="resetItemForm">重置</el-button>
           </div>
         </el-card>
 
-        <el-card shadow="never" style="margin-bottom:16px">
+        <el-card shadow="never" style="margin-bottom: 16px">
           <template #header>
             <span>已添加明细（{{ form.items.length }} 项）</span>
           </template>
-          <el-table :data="form.items" border stripe max-height="400" style="width:100%">
+          <el-table :data="form.items" border stripe max-height="400" style="width: 100%">
             <el-table-column type="index" label="#" width="45" fixed />
             <el-table-column prop="item_name" label="品名" min-width="90" />
             <el-table-column prop="item_spec" label="规格" min-width="100" />
@@ -205,27 +233,45 @@
               </template>
             </el-table-column>
           </el-table>
-          <div style="margin-top:8px;font-weight:600;text-align:right">
-            合计：总重量 {{ form.items.reduce((s: number, r: any) => s + (r.total_weight || 0), 0).toFixed(3) }} kg &nbsp;
-            含税总金额 ¥{{ form.items.reduce((s: number, r: any) => s + (r.taxed_amount || 0), 0).toFixed(2) }}
+          <div style="margin-top: 8px; font-weight: 600; text-align: right">
+            合计：总重量 {{ formTotal.weight }} kg
+            &nbsp; 含税总金额 ¥{{ formTotal.taxed }}
           </div>
         </el-card>
       </template>
 
       <!-- 搜索筛选 -->
-      <div class="filter-bar" style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap">
-        <el-input v-model="searchKeyword" placeholder="搜索单据号/供应商" clearable style="width:200px" @clear="fetchOrders" @keyup.enter="fetchOrders" />
-        <el-select v-model="searchStatus" placeholder="状态" clearable style="width:110px" @change="fetchOrders">
+      <div class="filter-bar" style="margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap">
+        <el-input
+          v-model="searchKeyword"
+          placeholder="搜索单据号/供应商"
+          clearable
+          style="width: 200px"
+          @clear="fetchOrders"
+          @keyup.enter="fetchOrders"
+        />
+        <el-select v-model="searchStatus" placeholder="状态" clearable style="width: 110px" @change="fetchOrders">
           <el-option label="草稿" value="draft" />
           <el-option label="已确认" value="confirmed" />
           <el-option label="已入库" value="received" />
           <el-option label="已取消" value="cancelled" />
         </el-select>
-        <el-date-picker v-model="searchDateRange" type="daterange" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" style="width:240px" @change="fetchOrders" />
-        <el-button @click="searchKeyword=''; searchStatus=''; searchDateRange=null; fetchOrders()">重置</el-button>
+        <el-date-picker
+          v-model="searchDateRange"
+          type="daterange"
+          range-separator="至"
+          start-placeholder="开始日期"
+          end-placeholder="结束日期"
+          style="width: 240px"
+          @change="fetchOrders"
+        />
+        <el-button
+          @click="searchKeyword = ''; searchStatus = ''; searchDateRange = null; fetchOrders()"
+          >重置</el-button
+        >
       </div>
       <!-- 订单列表 -->
-      <el-table :data="orders" border stripe v-loading="loading">
+      <el-table v-loading="loading" :data="orders" border stripe>
         <el-table-column prop="order_no" label="单据号" width="160" />
         <el-table-column prop="supplier_name" label="供应商" min-width="150" />
         <el-table-column prop="order_date" label="日期" width="120" />
@@ -243,16 +289,28 @@
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="viewOrder(row)">查看</el-button>
-            <el-popconfirm v-if="row.status === 'draft'" title="确定确认该采购单？" @confirm="updateStatus(row, 'confirmed')">
+            <el-popconfirm
+              v-if="row.status === 'draft'"
+              title="确定确认该采购单？"
+              @confirm="updateStatus(row, 'confirmed')"
+            >
               <template #reference><el-button type="warning" link>确认</el-button></template>
             </el-popconfirm>
-            <el-popconfirm v-if="row.status === 'confirmed'" title="确定入库？将自动生成应付款和库存记录" @confirm="updateStatus(row, 'received')">
+            <el-popconfirm
+              v-if="row.status === 'confirmed'"
+              title="确定入库？将自动生成应付款和库存记录"
+              @confirm="updateStatus(row, 'received')"
+            >
               <template #reference><el-button type="success" link>入库</el-button></template>
             </el-popconfirm>
-            <el-popconfirm v-if="row.status === 'confirmed'" title="确定取消该采购单？" @confirm="updateStatus(row, 'cancelled')">
+            <el-popconfirm
+              v-if="row.status === 'confirmed'"
+              title="确定取消该采购单？"
+              @confirm="updateStatus(row, 'cancelled')"
+            >
               <template #reference><el-button type="danger" link>取消</el-button></template>
             </el-popconfirm>
-            <el-popconfirm title="确定删除该采购单？" @confirm="deleteOrder(row)">
+            <el-popconfirm v-if="row.status === 'draft'" title="确定删除该采购单？" @confirm="deleteOrder(row)">
               <template #reference><el-button type="danger" link>删除</el-button></template>
             </el-popconfirm>
           </template>
@@ -281,7 +339,7 @@
           <el-descriptions-item label="含税总金额">¥{{ currentOrder.total_amount?.toFixed(2) }}</el-descriptions-item>
           <el-descriptions-item label="备注" :span="3">{{ currentOrder.remark || '-' }}</el-descriptions-item>
         </el-descriptions>
-        <el-table :data="currentOrder.items" border stripe style="margin-top:16px" max-height="60vh">
+        <el-table :data="currentOrder.items" border stripe style="margin-top: 16px" max-height="60vh">
           <el-table-column type="index" label="#" width="50" fixed />
           <el-table-column prop="item_category" label="类别" width="70" />
           <el-table-column prop="item_name" label="品名" min-width="100" fixed />
@@ -308,13 +366,22 @@
       </template>
       <template #footer>
         <el-button @click="exportDetail">导出明细</el-button>
-        <el-button v-if="currentOrder?.status === 'draft'" type="warning" @click="editOrder(currentOrder)">编辑</el-button>
+        <el-button v-if="currentOrder?.status === 'draft'" type="warning" @click="editOrder(currentOrder)"
+          >编辑</el-button
+        >
         <el-button @click="showDetail = false">关闭</el-button>
       </template>
     </el-dialog>
 
     <!-- 导入 Excel 对话框 -->
-    <el-dialog v-model="showImport" title="导入 Excel" width="80%" top="5vh" :close-on-click-modal="false" @close="resetImport">
+    <el-dialog
+      v-model="showImport"
+      title="导入 Excel"
+      width="80%"
+      top="5vh"
+      :close-on-click-modal="false"
+      @close="resetImport"
+    >
       <template v-if="!importPreview.length">
         <el-upload
           drag
@@ -322,30 +389,30 @@
           :show-file-list="false"
           accept=".xlsx,.xls"
           :on-change="handleImportFile"
-          style="margin-bottom:16px"
+          style="margin-bottom: 16px"
         >
-          <el-icon :size="48" style="color:#409eff"><UploadFilled /></el-icon>
-          <div style="font-size:14px;margin-top:8px">拖拽或点击选择 Excel 文件</div>
+          <el-icon :size="48" style="color: #409eff"><UploadFilled /></el-icon>
+          <div style="font-size: 14px; margin-top: 8px">拖拽或点击选择 Excel 文件</div>
           <template #tip>
-            <div style="font-size:12px;color:#999;margin-top:4px">支持 .xlsx / .xls 格式，23 列标准模板</div>
+            <div style="font-size: 12px; color: #999; margin-top: 4px">支持 .xlsx / .xls 格式，23 列标准模板</div>
           </template>
         </el-upload>
-        <div v-if="importLoading" style="text-align:center;padding:20px">
+        <div v-if="importLoading" style="text-align: center; padding: 20px">
           <el-icon class="is-loading" :size="24"><Loading /></el-icon>
-          <span style="margin-left:8px">正在解析文件...</span>
+          <span style="margin-left: 8px">正在解析文件...</span>
         </div>
       </template>
 
       <template v-else>
-        <el-card shadow="never" style="margin-bottom:16px;background:#fafafa">
+        <el-card shadow="never" style="margin-bottom: 16px; background: #fafafa">
           <el-form :model="importForm" inline>
             <el-form-item label="供应商" required>
-              <el-select v-model="importForm.supplier_id" filterable style="width:200px">
+              <el-select v-model="importForm.supplier_id" filterable style="width: 200px">
                 <el-option v-for="s in suppliers" :key="s.id" :label="s.name" :value="s.id" />
               </el-select>
             </el-form-item>
             <el-form-item label="日期">
-              <el-date-picker v-model="importForm.order_date" type="date" style="width:160px" />
+              <el-date-picker v-model="importForm.order_date" type="date" style="width: 160px" />
             </el-form-item>
             <el-form-item label="共 {{ importPreview.length }} 行">
               <el-tag type="info">{{ importPreview.length }} 项明细</el-tag>
@@ -353,12 +420,16 @@
           </el-form>
         </el-card>
 
-        <el-table :data="importPreview" border stripe max-height="500" style="width:100%">
+        <el-table :data="importPreview" border stripe max-height="500" style="width: 100%">
           <el-table-column type="index" label="#" width="45" fixed />
           <el-table-column label="匹配" width="55">
             <template #default="{ row }">
               <el-tooltip :content="row.item_matched ? '已匹配现有物料' : '未匹配，将自动创建'">
-                <el-tag :type="row.item_matched ? 'success' : 'warning'" size="small" style="width:100%;text-align:center">
+                <el-tag
+                  :type="row.item_matched ? 'success' : 'warning'"
+                  size="small"
+                  style="width: 100%; text-align: center"
+                >
                   {{ row.item_matched ? '✓' : '新' }}
                 </el-tag>
               </el-tooltip>
@@ -399,21 +470,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import api from '@/api'
+import api, { getErrMsg } from '@/api'
 import { exportToExcel } from '@/utils/exportToExcel'
-import type { PurchaseOrder, PurchaseOrderItem, Supplier, Item, Warehouse, DictEntry } from '@/types'
+import type { PurchaseOrder, PurchaseOrderItem, Supplier, Item, Warehouse, DictEntry, DateRange, ImportPreviewRow } from '@/types'
 
 const orders = ref<PurchaseOrder[]>([])
 const loading = ref(false)
 const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
-const statusMap: Record<string, string> = { draft: '草稿', confirmed: '已确认', received: '已入库', cancelled: '已取消' }
+const statusMap: Record<string, string> = {
+  draft: '草稿',
+  confirmed: '已确认',
+  received: '已入库',
+  cancelled: '已取消',
+}
 const searchKeyword = ref('')
 const searchStatus = ref('')
-const searchDateRange = ref<any>(null)
+const searchDateRange = ref<DateRange>(null)
 
 const showForm = ref(false)
 const saving = ref(false)
@@ -421,27 +497,51 @@ const editId = ref<number | null>(null)
 const suppliers = ref<Supplier[]>([])
 const allItems = ref<Item[]>([])
 const warehouses = ref<Warehouse[]>([])
-const packageNumbers = ref<string[]>([])
 const units = ref<DictEntry[]>([])
 const dictCategory = ref<DictEntry[]>([])
 const dictMaterial = ref<DictEntry[]>([])
 const dictOrigin = ref<DictEntry[]>([])
 const dictStandard = ref<DictEntry[]>([])
 const dictSpec = ref<DictEntry[]>([])
-const form = ref<{ supplier_id: number | null; order_date: string; expected_date: string | null; items: PurchaseOrderItem[]; remark: string }>({ supplier_id: null, order_date: new Date().toISOString().slice(0, 10), items: [], remark: '' })
+const form = ref<{
+  supplier_id: number | null
+  order_date: string
+  expected_date: string | null
+  items: PurchaseOrderItem[]
+  remark: string
+}>({ supplier_id: null, order_date: new Date().toISOString().slice(0, 10), expected_date: null, items: [], remark: '' })
 
-const itemForm = ref<Record<string, any>>({
-  item_id: null, warehouse_id: null, package_no: '', actual_weight: null,
-  quantity: 1, unit: '件', pricing_standard: '过磅',
-  total_weight: 0, taxed_unit_price: 0,
-  taxed_amount: 0, untaxed_unit_price: 0, untaxed_amount: 0, tax_amount: 0,
-  contract_no: '', remark: '',
-  item_category: '', item_spec: '', item_material: '', item_origin: '', item_standard: '',
-  item_theoretical_weight: null,
+const formTotal = computed(() => ({
+  weight: form.value.items.reduce((s: number, r) => s + (r.total_weight || 0), 0).toFixed(3),
+  taxed: form.value.items.reduce((s: number, r) => s + (r.taxed_amount || 0), 0).toFixed(2),
+}))
+
+const itemForm = ref<Partial<PurchaseOrderItem>>({
+  item_id: undefined,
+  warehouse_id: undefined,
+  package_no: '',
+  actual_weight: undefined,
+  quantity: 1,
+  unit: '件',
+  pricing_standard: '过磅',
+  total_weight: 0,
+  taxed_unit_price: 0,
+  taxed_amount: 0,
+  untaxed_unit_price: 0,
+  untaxed_amount: 0,
+  tax_amount: 0,
+  contract_no: '',
+  remark: '',
+  item_category: '',
+  item_spec: '',
+  item_material: '',
+  item_origin: '',
+  item_standard: '',
+  item_theoretical_weight: undefined,
 })
 
 function getItemInfo(itemId: number) {
-  return allItems.value.find(i => i.id === itemId)
+  return allItems.value.find((i) => i.id === itemId)
 }
 
 function onTheoreticalWeightChange() {
@@ -453,10 +553,9 @@ function onTheoreticalWeightChange() {
 function calcTotalWeight() {
   const row = itemForm.value
   if (row.pricing_standard === '理计') {
-    const tw = row.item_theoretical_weight
-    row.total_weight = tw ? Math.round((tw * (row.quantity || 0)) * 1000) / 1000 : 0
+    row.total_weight = Math.round((row.item_theoretical_weight || 0) * 1000) / 1000
   } else {
-    row.total_weight = Math.round(((row.actual_weight || 0) * (row.quantity || 0)) * 1000) / 1000
+    row.total_weight = Math.round((row.actual_weight || 0) * 1000) / 1000
   }
   calcItem()
 }
@@ -467,19 +566,18 @@ function calcItem() {
   const weight = row.total_weight || 0
   row.taxed_amount = Math.round(price * weight * 100) / 100
   row.untaxed_unit_price = Math.round((price / 1.13) * 100) / 100
-  row.untaxed_amount = Math.round((row.untaxed_unit_price * weight) * 100) / 100
-  row.tax_amount = Math.round((row.untaxed_amount * 0.13) * 100) / 100
+  row.untaxed_amount = Math.round(row.taxed_amount / 1.13 * 100) / 100
+  row.tax_amount = Math.round((row.taxed_amount - row.untaxed_amount) * 100) / 100
 }
 
 function onItemChange() {
-  const info = getItemInfo(itemForm.value.item_id)
+  const info = getItemInfo(itemForm.value.item_id!)
   if (info) {
     itemForm.value.item_category = info.category || ''
     itemForm.value.item_spec = info.spec || ''
     itemForm.value.item_material = info.material || ''
     itemForm.value.item_origin = info.origin || ''
     itemForm.value.item_standard = info.standard || ''
-    itemForm.value.item_theoretical_weight = info.theoretical_weight ?? null
   }
   if (itemForm.value.pricing_standard === '理计') {
     calcTotalWeight()
@@ -488,18 +586,32 @@ function onItemChange() {
 
 function resetItemForm() {
   itemForm.value = {
-    item_id: null, warehouse_id: null, package_no: '', actual_weight: null,
-    quantity: 1, unit: '件', pricing_standard: '过磅',
-    total_weight: 0, taxed_unit_price: 0,
-    taxed_amount: 0, untaxed_unit_price: 0, untaxed_amount: 0, tax_amount: 0,
-    contract_no: '', remark: '',
-    item_category: '', item_spec: '', item_material: '', item_origin: '', item_standard: '',
-    item_theoretical_weight: null,
+    item_id: undefined,
+    warehouse_id: undefined,
+    package_no: '',
+    actual_weight: undefined,
+    quantity: 1,
+    unit: '件',
+    pricing_standard: '过磅',
+    total_weight: 0,
+    taxed_unit_price: 0,
+    taxed_amount: 0,
+    untaxed_unit_price: 0,
+    untaxed_amount: 0,
+    tax_amount: 0,
+    contract_no: '',
+    remark: '',
+    item_category: '',
+    item_spec: '',
+    item_material: '',
+    item_origin: '',
+    item_standard: '',
+    item_theoretical_weight: undefined,
   }
 }
 
 function addItem() {
-  const row = { ...itemForm.value }
+  const row = { ...itemForm.value } as PurchaseOrderItem
   const info = getItemInfo(row.item_id)
   row.item_name = info?.name || ''
   if (!row.item_spec) row.item_spec = info?.spec || ''
@@ -510,14 +622,32 @@ function addItem() {
 function editItemRow(index: number) {
   const row = form.value.items[index]
   const fields = [
-    'item_id', 'warehouse_id', 'package_no', 'actual_weight', 'quantity', 'unit',
-    'pricing_standard', 'total_weight', 'taxed_unit_price', 'taxed_amount',
-    'untaxed_unit_price', 'untaxed_amount', 'tax_amount',
-    'contract_no', 'remark', 'item_name', 'item_category', 'item_spec',
-    'item_material', 'item_origin', 'item_standard', 'item_theoretical_weight',
+    'item_id',
+    'warehouse_id',
+    'package_no',
+    'actual_weight',
+    'quantity',
+    'unit',
+    'pricing_standard',
+    'total_weight',
+    'taxed_unit_price',
+    'taxed_amount',
+    'untaxed_unit_price',
+    'untaxed_amount',
+    'tax_amount',
+    'contract_no',
+    'remark',
+    'item_name',
+    'item_category',
+    'item_spec',
+    'item_material',
+    'item_origin',
+    'item_standard',
+    'item_theoretical_weight',
   ]
+  const typedRow = row as Record<string, unknown>
   for (const f of fields) {
-    itemForm.value[f] = row[f] ?? null
+    ;(itemForm.value as Record<string, unknown>)[f] = typedRow[f] ?? undefined
   }
   form.value.items.splice(index, 1)
 }
@@ -525,15 +655,15 @@ function editItemRow(index: number) {
 async function fetchOrders() {
   loading.value = true
   try {
-    const params: any = { page: page.value, page_size: pageSize.value }
+    const params: Record<string, string | number | undefined> = { page: page.value, page_size: pageSize.value }
     if (searchKeyword.value) params.keyword = searchKeyword.value
     if (searchStatus.value) params.status = searchStatus.value
     if (searchDateRange.value) {
       params.date_from = searchDateRange.value[0].toISOString().slice(0, 10)
       params.date_to = searchDateRange.value[1].toISOString().slice(0, 10)
     }
-    const res: any = await api.get('/purchase/orders', { params })
-    orders.value = res.data.map((o: any) => ({ ...o, item_count: o.items?.length || 0 }))
+    const res = await api.get('/purchase/orders', { params }) as { data: PurchaseOrder[]; total: number }
+    orders.value = res.data.map((o: PurchaseOrder) => ({ ...o, item_count: o.items?.length || 0 }))
     total.value = res.total
   } finally {
     loading.value = false
@@ -541,49 +671,57 @@ async function fetchOrders() {
 }
 
 function exportExcel() {
-  exportToExcel(orders.value, [
-    { label: '单据号', field: 'order_no' },
-    { label: '供应商', field: 'supplier_name' },
-    { label: '日期', field: 'order_date' },
-    { label: '含税总金额', field: 'total_amount', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
-    { label: '明细行数', field: 'item_count' },
-    { label: '状态', field: 'status', formatter: (v: string) => statusMap[v] || v },
-  ], `采购单_${new Date().toISOString().slice(0, 10)}`)
+  exportToExcel(
+    orders.value,
+    [
+      { label: '单据号', field: 'order_no' },
+      { label: '供应商', field: 'supplier_name' },
+      { label: '日期', field: 'order_date' },
+      { label: '含税总金额', field: 'total_amount', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
+      { label: '明细行数', field: 'item_count' },
+      { label: '状态', field: 'status', formatter: (v: string) => statusMap[v] || v },
+    ],
+    `采购单_${new Date().toISOString().slice(0, 10)}`,
+  )
 }
 
 function exportDetail() {
   if (!currentOrder.value) return
-  exportToExcel(currentOrder.value.items || [], [
-    { label: '类别', field: 'item_category' },
-    { label: '品名', field: 'item_name' },
-    { label: '规格', field: 'item_spec' },
-    { label: '材质', field: 'item_material' },
-    { label: '产地', field: 'item_origin' },
-    { label: '仓库', field: 'warehouse_name' },
-    { label: '卡号/捆包号', field: 'package_no' },
-    { label: '理计单重(kg)', field: 'item_theoretical_weight' },
-    { label: '实际单重(kg)', field: 'actual_weight' },
-    { label: '数量', field: 'quantity' },
-    { label: '数量单位', field: 'unit' },
-    { label: '计价标准', field: 'pricing_standard' },
-    { label: '总重量(kg)', field: 'total_weight' },
-    { label: '含税单价(元/kg)', field: 'taxed_unit_price' },
-    { label: '含税金额', field: 'taxed_amount' },
-    { label: '不含税单价(元/kg)', field: 'untaxed_unit_price' },
-    { label: '不含税金额', field: 'untaxed_amount' },
-    { label: '税额', field: 'tax_amount' },
-    { label: '标准', field: 'item_standard' },
-    { label: '合同号', field: 'contract_no' },
-    { label: '备注', field: 'remark' },
-  ], `采购单明细_${currentOrder.value.order_no}`)
+  exportToExcel(
+    currentOrder.value.items || [],
+    [
+      { label: '类别', field: 'item_category' },
+      { label: '品名', field: 'item_name' },
+      { label: '规格', field: 'item_spec' },
+      { label: '材质', field: 'item_material' },
+      { label: '产地', field: 'item_origin' },
+      { label: '仓库', field: 'warehouse_name' },
+      { label: '卡号/捆包号', field: 'package_no' },
+      { label: '理计单重(kg)', field: 'item_theoretical_weight' },
+      { label: '实际单重(kg)', field: 'actual_weight' },
+      { label: '数量', field: 'quantity' },
+      { label: '数量单位', field: 'unit' },
+      { label: '计价标准', field: 'pricing_standard' },
+      { label: '总重量(kg)', field: 'total_weight' },
+      { label: '含税单价(元/kg)', field: 'taxed_unit_price' },
+      { label: '含税金额', field: 'taxed_amount' },
+      { label: '不含税单价(元/kg)', field: 'untaxed_unit_price' },
+      { label: '不含税金额', field: 'untaxed_amount' },
+      { label: '税额', field: 'tax_amount' },
+      { label: '标准', field: 'item_standard' },
+      { label: '合同号', field: 'contract_no' },
+      { label: '备注', field: 'remark' },
+    ],
+    `采购单明细_${currentOrder.value.order_no}`,
+  )
 }
 
-function viewOrder(row: any) {
+function viewOrder(row: PurchaseOrder) {
   currentOrder.value = row
   showDetail.value = true
 }
 
-function editOrder(row: any) {
+function editOrder(row: PurchaseOrder) {
   showDetail.value = false
   showForm.value = true
   editId.value = row.id
@@ -591,7 +729,8 @@ function editOrder(row: any) {
     supplier_id: row.supplier_id,
     order_date: row.order_date,
     expected_date: row.expected_date || null,
-    items: row.items.map((i: any) => ({
+    remark: row.remark || '',
+    items: (row.items || []).map((i: PurchaseOrderItem) => ({
       item_id: i.item_id,
       warehouse_id: i.warehouse_id,
       package_no: i.package_no,
@@ -618,20 +757,32 @@ function editOrder(row: any) {
   }
 }
 
-async function updateStatus(row: any, status: string) {
-  await api.put(`/purchase/orders/${row.id}/status`, { status })
-  fetchOrders()
+async function updateStatus(row: PurchaseOrder, status: string) {
+  try {
+    await api.put(`/purchase/orders/${row.id}/status`, { status })
+    fetchOrders()
+  } catch (e: unknown) {
+    ElMessage.error(getErrMsg(e, '操作失败'))
+  }
 }
 
-async function deleteOrder(row: any) {
-  await api.delete(`/purchase/orders/${row.id}`)
-  fetchOrders()
+async function deleteOrder(row: PurchaseOrder) {
+  try {
+    await api.delete(`/purchase/orders/${row.id}`)
+    fetchOrders()
+  } catch (e: unknown) {
+    ElMessage.error(getErrMsg(e, '删除失败'))
+  }
 }
 
 async function saveOrder() {
+  if (!form.value.items.length) {
+    ElMessage.warning('请至少添加一条明细')
+    return
+  }
   saving.value = true
   try {
-    const fmt = (d: any) => d instanceof Date ? d.toISOString().slice(0, 10) : d
+    const fmt = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : d)
     const payload = {
       supplier_id: form.value.supplier_id,
       order_date: fmt(form.value.order_date),
@@ -646,11 +797,17 @@ async function saveOrder() {
     }
     showForm.value = false
     editId.value = null
-    form.value = { supplier_id: null, order_date: new Date().toISOString().slice(0, 10), expected_date: null, items: [], remark: '' }
+    form.value = {
+      supplier_id: null,
+      order_date: new Date().toISOString().slice(0, 10),
+      expected_date: null,
+      items: [],
+      remark: '',
+    }
     fetchOrders()
-  } catch (e: any) {
-    const detail = e?.response?.data?.detail
-    const msg = Array.isArray(detail) ? detail.map((d: any) => d.msg).join('; ') : (detail || e?.message || '保存失败')
+  } catch (e: unknown) {
+    const detail = (e as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
+    const msg = Array.isArray(detail) ? detail.map((d: { msg?: string }) => d.msg || '').join('; ') : getErrMsg(e, '保存失败')
     ElMessage.error(msg)
   } finally {
     saving.value = false
@@ -665,7 +822,13 @@ function openForm() {
 function cancelForm() {
   showForm.value = false
   editId.value = null
-  form.value = { supplier_id: null, order_date: new Date().toISOString().slice(0, 10), expected_date: null, items: [], remark: '' }
+  form.value = {
+    supplier_id: null,
+    order_date: new Date().toISOString().slice(0, 10),
+    expected_date: null,
+    items: [],
+    remark: '',
+  }
   resetItemForm()
 }
 
@@ -676,19 +839,22 @@ const currentOrder = ref<PurchaseOrder | null>(null)
 const showImport = ref(false)
 const importLoading = ref(false)
 const importSaving = ref(false)
-const importPreview = ref<any[]>([])
-const importForm = ref<{ supplier_id: number | null; order_date: string }>({ supplier_id: null, order_date: new Date().toISOString().slice(0, 10) })
+const importPreview = ref<ImportPreviewRow[]>([])
+const importForm = ref<{ supplier_id: number | null; order_date: string }>({
+  supplier_id: null,
+  order_date: new Date().toISOString().slice(0, 10),
+})
 
-async function handleImportFile(uploadFile: any) {
+async function handleImportFile(uploadFile: { raw: File }) {
   importLoading.value = true
   try {
     const formData = new FormData()
     formData.append('file', uploadFile.raw)
-    const res: any = await api.post('/purchase/orders/import-preview', formData, {
+    const res = await api.post('/purchase/orders/import-preview', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
-    })
+    }) as { data: ImportPreviewRow[]; total: number }
     importPreview.value = res.data || []
-  } catch (err: any) {
+  } catch (err: unknown) {
     importPreview.value = []
   } finally {
     importLoading.value = false
@@ -700,7 +866,7 @@ async function confirmImport() {
     ElMessage.warning('请选择供应商')
     return
   }
-  const unmatched = importPreview.value.filter((r: any) => !r.item_matched)
+  const unmatched = importPreview.value.filter((r) => !r.item_matched)
   if (unmatched.length > 0) {
     ElMessage.warning(`${unmatched.length} 项物料未匹配，将自动创建新物料`)
   }
@@ -709,7 +875,7 @@ async function confirmImport() {
     const payload = {
       supplier_id: importForm.value.supplier_id,
       order_date: importForm.value.order_date,
-      items: importPreview.value.map((row: any) => ({
+      items: importPreview.value.map((row) => ({
         item_id: row.item_id,
         warehouse_id: row.warehouse_id,
         package_no: row.package_no,
@@ -754,11 +920,10 @@ function resetImport() {
 
 onMounted(async () => {
   fetchOrders()
-  const [sRes, iRes, wRes, pRes, uRes, catRes, matRes, oriRes, stdRes, specRes] = await Promise.all([
+  const [sRes, iRes, wRes, uRes, catRes, matRes, oriRes, stdRes, specRes] = await Promise.all([
     api.get('/common/suppliers'),
     api.get('/inventory/items', { params: { page_size: 200 } }),
     api.get('/inventory/warehouses'),
-    api.get('/common/package-numbers'),
     api.get('/common/dict/unit'),
     api.get('/common/dict/category'),
     api.get('/common/dict/material'),
@@ -769,7 +934,6 @@ onMounted(async () => {
   suppliers.value = sRes.data || []
   allItems.value = iRes.data || []
   warehouses.value = wRes.data || []
-  packageNumbers.value = pRes.data || []
   units.value = uRes.data || []
   dictCategory.value = catRes.data || []
   dictMaterial.value = matRes.data || []
@@ -780,6 +944,14 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.page-header { display: flex; justify-content: space-between; align-items: center; }
-.pagination-wrap { margin-top: 16px; display: flex; justify-content: flex-end; }
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.pagination-wrap {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
 </style>

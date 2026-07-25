@@ -1,9 +1,9 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from datetime import date
 from typing import Optional
 
 
-class SalesOrderItemCreate(BaseModel):
+class SalesOrderItemBase(BaseModel):
     item_id: Optional[int] = None
     warehouse_id: Optional[int] = None
     package_no: Optional[str] = None
@@ -29,7 +29,22 @@ class SalesOrderItemCreate(BaseModel):
     item_theoretical_weight: Optional[float] = None
 
 
-class SalesOrderItemOut(SalesOrderItemCreate):
+class SalesOrderItemCreate(SalesOrderItemBase):
+
+    @model_validator(mode="after")
+    def validate_amounts(self):
+        if self.taxed_amount is not None and self.total_weight is not None and self.taxed_unit_price is not None:
+            expected = round(self.taxed_unit_price * self.total_weight, 2)
+            if abs(self.taxed_amount - expected) > 0.05:
+                raise ValueError(f"含税金额 {self.taxed_amount} 与 含税单价×重量 {expected} 不一致")
+        if self.taxed_amount is not None and self.untaxed_amount is not None and self.tax_amount is not None:
+            expected_total = round(self.untaxed_amount + self.tax_amount, 2)
+            if abs(self.taxed_amount - expected_total) > 0.05:
+                raise ValueError(f"含税金额 {self.taxed_amount} 与 不含税金额+税额 {expected_total} 不一致")
+        return self
+
+
+class SalesOrderItemOut(SalesOrderItemBase):
     id: int
     order_id: int
 
@@ -55,3 +70,29 @@ class SalesOrderOut(BaseModel):
     items: list[SalesOrderItemOut] = []
 
     model_config = {"from_attributes": True}
+
+
+# ── 完整单据返回（含 customer_name 等展示字段） ─────────
+
+class SalesOrderItemFullOut(SalesOrderItemBase):
+    id: int
+    order_id: int
+    warehouse_name: Optional[str] = None
+
+
+class SalesOrderFullOut(BaseModel):
+    id: int
+    order_no: str
+    customer_id: int
+    customer_name: Optional[str] = None
+    order_date: date
+    delivery_date: Optional[date] = None
+    status: str
+    total_amount: Optional[float] = None
+    remark: Optional[str] = None
+    items: list[SalesOrderItemFullOut] = []
+
+
+class ImportPreviewResponse(BaseModel):
+    data: list[dict]
+    total: int

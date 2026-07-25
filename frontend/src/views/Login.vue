@@ -44,12 +44,7 @@
           </div>
           <el-form ref="formRef" :model="form" :rules="rules" @keyup.enter="handleLogin">
             <el-form-item prop="username">
-              <el-input
-                v-model="form.username"
-                placeholder="用户名"
-                size="large"
-                :prefix-icon="User"
-              />
+              <el-input v-model="form.username" placeholder="用户名" size="large" :prefix-icon="User" />
             </el-form-item>
             <el-form-item prop="password">
               <el-input
@@ -79,8 +74,10 @@
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
+import type { FormInstance } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { User, Lock, Check, WarningFilled } from '@element-plus/icons-vue'
+import { getErrMsg } from '@/api'
 import { useAppStore } from '@/stores/app'
 
 const router = useRouter()
@@ -89,7 +86,7 @@ const store = useAppStore()
 const form = reactive({ username: '', password: '' })
 const loading = ref(false)
 const error = ref('')
-const formRef = ref<any>(null)
+const formRef = ref<FormInstance | null>(null)
 
 const rules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
@@ -104,8 +101,8 @@ async function handleLogin() {
   try {
     await store.login(form.username, form.password)
     router.replace('/')
-  } catch (err: any) {
-    error.value = err.response?.data?.detail || '登录失败'
+  } catch (err: unknown) {
+    error.value = getErrMsg(err, '登录失败')
   } finally {
     loading.value = false
   }

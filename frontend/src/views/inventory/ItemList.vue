@@ -5,16 +5,33 @@
         <div class="page-header">
           <span>物料管理</span>
           <div>
-            <el-input v-model="keyword" placeholder="搜索编码/品名/规格" clearable style="width:240px;margin-right:12px" @clear="fetchItems" @keyup.enter="fetchItems" />
-            <el-select v-model="categoryFilter" placeholder="品类" clearable style="width:120px;margin-right:12px" @change="fetchItems">
+            <el-input
+              v-model="keyword"
+              placeholder="搜索编码/品名/规格"
+              clearable
+              style="width: 240px; margin-right: 12px"
+              @clear="fetchItems"
+              @keyup.enter="fetchItems"
+            />
+            <el-select
+              v-model="categoryFilter"
+              placeholder="品类"
+              clearable
+              style="width: 120px; margin-right: 12px"
+              @change="fetchItems"
+            >
               <el-option v-for="c in dictCategory" :key="c.id" :label="c.label" :value="c.label" />
             </el-select>
-            <el-button type="primary" @click="resetForm(); showDialog = true">新增物料</el-button>
+            <el-button
+              type="primary"
+              @click="resetForm(); showDialog = true"
+              >新增物料</el-button
+            >
             <el-button @click="exportExcel">导出 Excel</el-button>
           </div>
         </div>
       </template>
-      <el-table :data="items" border stripe v-loading="loading">
+      <el-table v-loading="loading" :data="items" border stripe>
         <el-table-column prop="code" label="编码" width="120" />
         <el-table-column prop="name" label="品名" min-width="130" />
         <el-table-column prop="category" label="类别" width="80" />
@@ -52,7 +69,7 @@
               <el-input v-model="form.name" />
             </el-form-item>
             <el-form-item label="类别">
-              <el-select v-model="form.category" clearable style="width:100%">
+              <el-select v-model="form.category" clearable style="width: 100%">
                 <el-option v-for="c in dictCategory" :key="c.id" :label="c.label" :value="c.label" />
               </el-select>
             </el-form-item>
@@ -60,27 +77,27 @@
               <el-input v-model="form.spec" />
             </el-form-item>
             <el-form-item label="材质">
-              <el-select v-model="form.material" clearable filterable style="width:100%">
+              <el-select v-model="form.material" clearable filterable style="width: 100%">
                 <el-option v-for="c in dictMaterial" :key="c.id" :label="c.label" :value="c.label" />
               </el-select>
             </el-form-item>
             <el-form-item label="产地">
-              <el-select v-model="form.origin" clearable filterable style="width:100%">
+              <el-select v-model="form.origin" clearable filterable style="width: 100%">
                 <el-option v-for="c in dictOrigin" :key="c.id" :label="c.label" :value="c.label" />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="标准">
-              <el-select v-model="form.standard" clearable filterable style="width:100%">
+              <el-select v-model="form.standard" clearable filterable style="width: 100%">
                 <el-option v-for="c in dictStandard" :key="c.id" :label="c.label" :value="c.label" />
               </el-select>
             </el-form-item>
             <el-form-item label="理计单重(kg)">
-              <el-input-number v-model="form.theoretical_weight" :min="0" :precision="3" style="width:100%" />
+              <el-input-number v-model="form.theoretical_weight" :min="0" :precision="3" style="width: 100%" />
             </el-form-item>
             <el-form-item label="单位" required>
-              <el-select v-model="form.unit" clearable filterable style="width:100%">
+              <el-select v-model="form.unit" clearable filterable style="width: 100%">
                 <el-option v-for="u in dictUnit" :key="u.id" :label="u.label" :value="u.label" />
               </el-select>
             </el-form-item>
@@ -98,7 +115,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import api from '@/api'
+import api, { getErrMsg } from '@/api'
 import { exportToExcel } from '@/utils/exportToExcel'
 import type { Item, DictEntry } from '@/types'
 
@@ -114,7 +131,7 @@ const showDialog = ref(false)
 const saving = ref(false)
 const isEdit = ref(false)
 const editId = ref<number | null>(null)
-const form = ref<Record<string, any>>({ unit: '件' })
+const form = ref<Partial<Item>>({ unit: '件' })
 const dictCategory = ref<DictEntry[]>([])
 const dictMaterial = ref<DictEntry[]>([])
 const dictOrigin = ref<DictEntry[]>([])
@@ -124,31 +141,35 @@ const dictUnit = ref<DictEntry[]>([])
 async function fetchItems() {
   loading.value = true
   try {
-    const params: any = { page: page.value, page_size: pageSize.value }
+    const params: Record<string, string | number | undefined> = { page: page.value, page_size: pageSize.value }
     if (keyword.value) params.keyword = keyword.value
     if (categoryFilter.value) params.category = categoryFilter.value
-    const res: any = await api.get('/inventory/items', { params })
+    const res = await api.get('/inventory/items', { params }) as { data: Item[]; total: number }
     items.value = res.data
     total.value = res.total
-  } catch (e: any) {
-    ElMessage.error(e?.response?.data?.detail || e?.message || '获取物料列表失败')
+  } catch (e: unknown) {
+    ElMessage.error(getErrMsg(e, '获取物料列表失败'))
   } finally {
     loading.value = false
   }
 }
 
 function exportExcel() {
-  exportToExcel(items.value, [
-    { label: '编码', field: 'code' },
-    { label: '品名', field: 'name' },
-    { label: '类别', field: 'category' },
-    { label: '规格', field: 'spec' },
-    { label: '材质', field: 'material' },
-    { label: '产地', field: 'origin' },
-    { label: '标准', field: 'standard' },
-    { label: '理计单重(kg)', field: 'theoretical_weight' },
-    { label: '单位', field: 'unit' },
-  ], `物料_${new Date().toISOString().slice(0, 10)}`)
+  exportToExcel(
+    items.value,
+    [
+      { label: '编码', field: 'code' },
+      { label: '品名', field: 'name' },
+      { label: '类别', field: 'category' },
+      { label: '规格', field: 'spec' },
+      { label: '材质', field: 'material' },
+      { label: '产地', field: 'origin' },
+      { label: '标准', field: 'standard' },
+      { label: '理计单重(kg)', field: 'theoretical_weight' },
+      { label: '单位', field: 'unit' },
+    ],
+    `物料_${new Date().toISOString().slice(0, 10)}`,
+  )
 }
 
 function resetForm() {
@@ -157,7 +178,7 @@ function resetForm() {
   editId.value = null
 }
 
-function editItem(row: any) {
+function editItem(row: Item) {
   isEdit.value = true
   editId.value = row.id
   form.value = {
@@ -186,8 +207,8 @@ async function saveItem() {
     showDialog.value = false
     resetForm()
     fetchItems()
-  } catch (e: any) {
-    ElMessage.error(e?.response?.data?.detail || e?.message || '保存失败')
+  } catch (e: unknown) {
+    ElMessage.error(getErrMsg(e, '保存失败'))
   } finally {
     saving.value = false
   }
@@ -207,15 +228,26 @@ async function fetchDict() {
     dictOrigin.value = ori.data || []
     dictStandard.value = std.data || []
     dictUnit.value = unit.data || []
-  } catch (e: any) {
+  } catch (e: unknown) {
     ElMessage.error('获取字典数据失败')
   }
 }
 
-onMounted(() => { fetchItems(); fetchDict() })
+onMounted(() => {
+  fetchItems()
+  fetchDict()
+})
 </script>
 
 <style scoped>
-.page-header { display: flex; justify-content: space-between; align-items: center; }
-.pagination-wrap { margin-top: 16px; display: flex; justify-content: flex-end; }
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.pagination-wrap {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
 </style>

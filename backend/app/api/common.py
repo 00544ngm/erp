@@ -7,15 +7,13 @@ from app.database import get_db
 from app.auth import hash_password, verify_password, create_access_token, get_current_user, require_permission
 from app.models import User
 from app.models.common import Customer, Supplier, DictEntry
-from app.models.purchase import PurchaseOrderItem
-from app.models.sale import SalesOrderItem
-from app.schemas import LoginRequest, Token
-from app.schemas.common import CustomerCreate, CustomerUpdate, SupplierCreate, SupplierUpdate, DictEntryCreate, DictEntryUpdate
+from app.schemas import LoginRequest, Token, MsgResponse, MsgIdResponse, PaginatedResponse, DataResponse
+from app.schemas.common import CustomerCreate, CustomerUpdate, CustomerOut, SupplierCreate, SupplierUpdate, SupplierOut, DictEntryCreate, DictEntryUpdate, DictEntryOut, DictSeedResponse, UserProfile
 
 router = APIRouter()
 
 
-@router.post("/login")
+@router.post("/login", response_model=Token)
 def login(req: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == req.username).first()
     if not user or not verify_password(req.password, user.password_hash):
@@ -26,7 +24,7 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
     return Token(access_token=access_token)
 
 
-@router.get("/me")
+@router.get("/me", response_model=UserProfile)
 def get_me(user: User = Depends(get_current_user)):
     roles = [{"id": ur.role.id, "name": ur.role.name, "code": ur.role.code} for ur in user.roles]
     return {
@@ -37,7 +35,7 @@ def get_me(user: User = Depends(get_current_user)):
     }
 
 
-@router.get("/suppliers")
+@router.get("/suppliers", response_model=PaginatedResponse[SupplierOut])
 def list_suppliers(
     page: int = 1,
     page_size: int = 50,
@@ -54,7 +52,7 @@ def list_suppliers(
     return {"data": suppliers, "total": total}
 
 
-@router.post("/suppliers", status_code=201)
+@router.post("/suppliers", status_code=201, response_model=MsgIdResponse)
 def create_supplier(data: SupplierCreate, db: Session = Depends(get_db), user: User = Depends(require_permission("inventory.manage"))):
     db_obj = Supplier(**data.model_dump())
     db.add(db_obj)
@@ -63,7 +61,7 @@ def create_supplier(data: SupplierCreate, db: Session = Depends(get_db), user: U
     return {"msg": "ok", "id": db_obj.id}
 
 
-@router.put("/suppliers/{supplier_id}")
+@router.put("/suppliers/{supplier_id}", response_model=MsgResponse)
 def update_supplier(supplier_id: int, data: SupplierUpdate, db: Session = Depends(get_db), user: User = Depends(require_permission("inventory.manage"))):
     obj = db.query(Supplier).filter(Supplier.id == supplier_id).first()
     if not obj:
@@ -74,7 +72,7 @@ def update_supplier(supplier_id: int, data: SupplierUpdate, db: Session = Depend
     return {"msg": "ok"}
 
 
-@router.get("/customers")
+@router.get("/customers", response_model=PaginatedResponse[CustomerOut])
 def list_customers(
     page: int = 1,
     page_size: int = 50,
@@ -91,7 +89,7 @@ def list_customers(
     return {"data": customers, "total": total}
 
 
-@router.post("/customers", status_code=201)
+@router.post("/customers", status_code=201, response_model=MsgIdResponse)
 def create_customer(data: CustomerCreate, db: Session = Depends(get_db), user: User = Depends(require_permission("inventory.manage"))):
     db_obj = Customer(**data.model_dump())
     db.add(db_obj)
@@ -100,7 +98,7 @@ def create_customer(data: CustomerCreate, db: Session = Depends(get_db), user: U
     return {"msg": "ok", "id": db_obj.id}
 
 
-@router.put("/customers/{customer_id}")
+@router.put("/customers/{customer_id}", response_model=MsgResponse)
 def update_customer(customer_id: int, data: CustomerUpdate, db: Session = Depends(get_db), user: User = Depends(require_permission("inventory.manage"))):
     obj = db.query(Customer).filter(Customer.id == customer_id).first()
     if not obj:
@@ -111,22 +109,8 @@ def update_customer(customer_id: int, data: CustomerUpdate, db: Session = Depend
     return {"msg": "ok"}
 
 
-@router.get("/package-numbers")
-def list_package_numbers(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    po_nos = db.query(PurchaseOrderItem.package_no).distinct().all()
-    so_nos = db.query(SalesOrderItem.package_no).distinct().all()
-    all_nos = set()
-    for (no,) in po_nos:
-        if no:
-            all_nos.add(no)
-    for (no,) in so_nos:
-        if no:
-            all_nos.add(no)
-    return {"data": sorted(all_nos)}
-
-
 # 预置数据字典初始数据（必须在参数化路由之前定义）
-@router.post("/dict/seed")
+@router.post("/dict/seed", response_model=DictSeedResponse)
 def seed_dict(db: Session = Depends(get_db), user: User = Depends(require_permission("system.dict"))):
     seeds = {
         "category": ["板材", "型材", "管材", "建材"],
@@ -134,7 +118,6 @@ def seed_dict(db: Session = Depends(get_db), user: User = Depends(require_permis
         "origin": ["唐山", "鞍山", "天津", "上海", "宝钢", "武钢", "马钢", "日照", "莱钢", "首钢"],
         "standard": ["国标", "美标", "日标", "欧标"],
         "unit": ["件", "根", "支", "张", "吨"],
-        "package_no": ["卡号A", "卡号B", "捆包001"],
         "spec": ["5.75*1500*C", "5.75*1250*C", "20#A*9m", "20#B*9m", "89*4.5*6m", "159*6*6m", "HRB400E 25*9m", "HRB400E 22*9m", "30*2200*L", "40*2200*L"],
     }
     count = 0
@@ -149,7 +132,7 @@ def seed_dict(db: Session = Depends(get_db), user: User = Depends(require_permis
     return {"msg": "ok", "inserted": count}
 
 
-@router.get("/dict/{dict_type}")
+@router.get("/dict/{dict_type}", response_model=DataResponse[DictEntryOut])
 def list_dict(dict_type: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     items = db.query(DictEntry).filter(
         DictEntry.dict_type == dict_type,
@@ -158,7 +141,7 @@ def list_dict(dict_type: str, db: Session = Depends(get_db), user: User = Depend
     return {"data": items}
 
 
-@router.post("/dict/{dict_type}", status_code=201)
+@router.post("/dict/{dict_type}", status_code=201, response_model=MsgIdResponse)
 def create_dict(dict_type: str, data: DictEntryCreate, db: Session = Depends(get_db), user: User = Depends(require_permission("system.dict"))):
     db_obj = DictEntry(dict_type=dict_type, label=data.label, sort_order=data.sort_order)
     db.add(db_obj)
@@ -167,7 +150,7 @@ def create_dict(dict_type: str, data: DictEntryCreate, db: Session = Depends(get
     return {"msg": "ok", "id": db_obj.id}
 
 
-@router.put("/dict/{dict_type}/{entry_id}")
+@router.put("/dict/{dict_type}/{entry_id}", response_model=MsgResponse)
 def update_dict(dict_type: str, entry_id: int, data: DictEntryUpdate, db: Session = Depends(get_db), user: User = Depends(require_permission("system.dict"))):
     entry = db.query(DictEntry).filter(DictEntry.id == entry_id, DictEntry.dict_type == dict_type).first()
     if not entry:
@@ -178,7 +161,7 @@ def update_dict(dict_type: str, entry_id: int, data: DictEntryUpdate, db: Sessio
     return {"msg": "ok"}
 
 
-@router.delete("/dict/{dict_type}/{entry_id}")
+@router.delete("/dict/{dict_type}/{entry_id}", response_model=MsgResponse)
 def delete_dict(dict_type: str, entry_id: int, db: Session = Depends(get_db), user: User = Depends(require_permission("system.dict"))):
     entry = db.query(DictEntry).filter(DictEntry.id == entry_id, DictEntry.dict_type == dict_type).first()
     if not entry:

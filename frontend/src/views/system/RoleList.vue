@@ -6,7 +6,7 @@
         <el-button type="primary" @click="openAdd">新增角色</el-button>
       </div>
     </template>
-    <el-table :data="roles" border stripe v-loading="loading">
+    <el-table v-loading="loading" :data="roles" border stripe>
       <el-table-column prop="name" label="角色名称" width="140" />
       <el-table-column prop="code" label="编码" width="120" />
       <el-table-column prop="description" label="描述" min-width="200" />
@@ -46,9 +46,11 @@
 
     <el-dialog v-model="permDialog" title="分配权限" width="500px">
       <el-checkbox-group v-model="selectedPermIds">
-        <div v-for="group in permGroups" :key="group.label" style="margin-bottom:12px">
-          <div style="font-weight:600;margin-bottom:4px;font-size:14px">{{ group.label }}</div>
-          <el-checkbox v-for="p in group.perms" :key="p.id" :label="p.id" style="margin-right:12px">{{ p.name }}</el-checkbox>
+        <div v-for="group in permGroups" :key="group.label" style="margin-bottom: 12px">
+          <div style="font-weight: 600; margin-bottom: 4px; font-size: 14px">{{ group.label }}</div>
+          <el-checkbox v-for="p in group.perms" :key="p.id" :value="p.id" style="margin-right: 12px">{{
+            p.name
+          }}</el-checkbox>
         </div>
       </el-checkbox-group>
       <template #footer>
@@ -62,23 +64,24 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import api from '@/api'
+import type { Role, Permission } from '@/types'
 
-const roles = ref<any[]>([])
-const allPermissions = ref<any[]>([])
+const roles = ref<Role[]>([])
+const allPermissions = ref<Permission[]>([])
 const loading = ref(false)
 const dialogVisible = ref(false)
 const saving = ref(false)
 const isEdit = ref(false)
 const editId = ref<number | null>(null)
-const form = ref<any>({ name: '', code: '', description: '' })
+const form = ref<Partial<Role>>({ name: '', code: '', description: '' })
 
 const permDialog = ref(false)
 const savingPerm = ref(false)
 const selectedPermIds = ref<number[]>([])
-const currentRole = ref<any>(null)
+const currentRole = ref<Role | null>(null)
 
 const permGroups = computed(() => {
-  const groups: Record<string, { label: string; perms: any[] }> = {
+  const groups: Record<string, { label: string; perms: Permission[] }> = {
     purchase: { label: '采购管理', perms: [] },
     sale: { label: '销售管理', perms: [] },
     finance: { label: '财务管理', perms: [] },
@@ -91,13 +94,13 @@ const permGroups = computed(() => {
       groups[prefix].perms.push(p)
     }
   }
-  return Object.values(groups).filter(g => g.perms.length > 0)
+  return Object.values(groups).filter((g) => g.perms.length > 0)
 })
 
 async function fetchRoles() {
   loading.value = true
   try {
-    const res: any = await api.get('/system/roles')
+    const res = await api.get('/system/roles') as { data: Role[] }
     roles.value = res.data || []
   } finally {
     loading.value = false
@@ -105,7 +108,7 @@ async function fetchRoles() {
 }
 
 async function fetchPermissions() {
-  const res: any = await api.get('/system/permissions')
+  const res = await api.get('/system/permissions') as { data: Permission[] }
   allPermissions.value = res.data || []
 }
 
@@ -116,7 +119,7 @@ function openAdd() {
   dialogVisible.value = true
 }
 
-function openEdit(row: any) {
+function openEdit(row: Role) {
   isEdit.value = true
   editId.value = row.id
   form.value = { name: row.name, code: row.code, description: row.description }
@@ -138,7 +141,7 @@ async function save() {
   }
 }
 
-async function doDelete(row: any) {
+async function doDelete(row: Role) {
   try {
     await api.delete(`/system/roles/${row.id}`)
     fetchRoles()
@@ -147,16 +150,16 @@ async function doDelete(row: any) {
   }
 }
 
-function openPermAssign(row: any) {
+function openPermAssign(row: Role) {
   currentRole.value = row
-  selectedPermIds.value = (row.permissions || []).map((p: any) => p.id)
+  selectedPermIds.value = (row.permissions || []).map((p: Permission) => p.id)
   permDialog.value = true
 }
 
 async function savePerms() {
   savingPerm.value = true
   try {
-    await api.put(`/system/roles/${currentRole.value.id}/permissions`, { permission_ids: selectedPermIds.value })
+    await api.put(`/system/roles/${currentRole.value!.id}/permissions`, { permission_ids: selectedPermIds.value })
     permDialog.value = false
     fetchRoles()
   } finally {
@@ -164,9 +167,16 @@ async function savePerms() {
   }
 }
 
-onMounted(() => { fetchRoles(); fetchPermissions() })
+onMounted(() => {
+  fetchRoles()
+  fetchPermissions()
+})
 </script>
 
 <style scoped>
-.page-header { display: flex; justify-content: space-between; align-items: center; }
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
 </style>

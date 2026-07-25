@@ -6,7 +6,7 @@
         <el-button type="primary" @click="openAdd">新增仓库</el-button>
       </div>
     </template>
-    <el-table :data="list" border stripe v-loading="loading">
+    <el-table v-loading="loading" :data="list" border stripe>
       <el-table-column prop="code" label="仓库编码" width="120" />
       <el-table-column prop="name" label="仓库名称" min-width="150" />
       <el-table-column prop="address" label="地址" min-width="200" />
@@ -50,7 +50,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import api from '@/api'
+import api, { getErrMsg } from '@/api'
 import type { Warehouse } from '@/types'
 
 const list = ref<Warehouse[]>([])
@@ -59,15 +59,15 @@ const dialogVisible = ref(false)
 const saving = ref(false)
 const isEdit = ref(false)
 const editId = ref<number | null>(null)
-const form = ref<Record<string, any>>({})
+const form = ref<Partial<Warehouse>>({})
 
 async function fetchList() {
   loading.value = true
   try {
-    const res: any = await api.get('/inventory/warehouses')
+    const res = await api.get('/inventory/warehouses') as { data: Warehouse[] }
     list.value = res.data || []
-  } catch (e: any) {
-    ElMessage.error(e?.response?.data?.detail || e?.message || '获取仓库列表失败')
+  } catch (e: unknown) {
+    ElMessage.error(getErrMsg(e, '获取仓库列表失败'))
   } finally {
     loading.value = false
   }
@@ -80,7 +80,7 @@ function openAdd() {
   dialogVisible.value = true
 }
 
-function openEdit(row: any) {
+function openEdit(row: Warehouse) {
   isEdit.value = true
   editId.value = row.id
   form.value = { code: row.code, name: row.name, address: row.address }
@@ -97,8 +97,8 @@ async function save() {
     }
     dialogVisible.value = false
     fetchList()
-  } catch (e: any) {
-    ElMessage.error(e?.response?.data?.detail || e?.message || '保存失败')
+  } catch (e: unknown) {
+    ElMessage.error(getErrMsg(e, '保存失败'))
   } finally {
     saving.value = false
   }
@@ -117,5 +117,9 @@ onMounted(fetchList)
 </script>
 
 <style scoped>
-.page-header { display: flex; justify-content: space-between; align-items: center; }
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
 </style>

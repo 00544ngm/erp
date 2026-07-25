@@ -13,6 +13,10 @@
         text-color="#fff"
         active-text-color="#409eff"
       >
+        <el-menu-item index="/dashboard">
+          <el-icon><HomeFilled /></el-icon>
+          <span>首页</span>
+        </el-menu-item>
         <el-menu-item index="/purchase/orders">
           <el-icon><ShoppingCart /></el-icon>
           <span>采购管理</span>
@@ -47,9 +51,11 @@
           <el-menu-item index="/system/customers">客户管理</el-menu-item>
           <el-menu-item index="/system/suppliers">供应商管理</el-menu-item>
           <el-menu-item index="/system/dict">数据字典</el-menu-item>
-          <el-divider style="border-color:#333;margin:4px 0" />
+          <el-divider style="border-color: #333; margin: 4px 0" />
           <el-menu-item index="/system/users">用户管理</el-menu-item>
           <el-menu-item index="/system/roles">角色管理</el-menu-item>
+          <el-divider style="border-color: #333; margin: 4px 0" />
+          <el-menu-item index="/system/audit-log">审计日志</el-menu-item>
         </el-sub-menu>
       </el-menu>
     </el-aside>
@@ -79,7 +85,7 @@
 </template>
 
 <script setup lang="ts">
-import { ShoppingCart, TrendCharts, Money, Box, Setting, ArrowDown } from '@element-plus/icons-vue'
+import { HomeFilled, ShoppingCart, TrendCharts, Money, Box, Setting, ArrowDown } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ref } from 'vue'
 import { useAppStore } from '@/stores/app'
@@ -98,19 +104,68 @@ function handleCommand(cmd: string) {
 </script>
 
 <style scoped>
-.layout-container { height: 100vh; }
-.layout-aside { background: #001529; overflow: hidden; transition: width 0.25s ease; }
-.layout-aside:hover { overflow-y: auto; }
-.layout-aside .el-menu { border-right: none; }
-.logo { height: 60px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px; font-weight: bold; cursor: pointer; }
-.layout-header { background: #fff; border-bottom: 1px solid #eee; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
-.header-right { display: flex; align-items: center; }
-.header-user { cursor: pointer; font-size: 14px; color: #333; display: flex; align-items: center; gap: 4px; }
-.layout-main { background: #f5f7fa; padding: 20px; }
+.layout-container {
+  height: 100vh;
+}
+.layout-aside {
+  background: #001529;
+  overflow: hidden;
+  transition: width 0.25s ease;
+}
+.layout-aside:hover {
+  overflow-y: auto;
+}
+.layout-aside .el-menu {
+  border-right: none;
+}
+.logo {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 20px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.layout-header {
+  background: #fff;
+  border-bottom: 1px solid #eee;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+}
+.header-right {
+  display: flex;
+  align-items: center;
+}
+.header-user {
+  cursor: pointer;
+  font-size: 14px;
+  color: #333;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.layout-main {
+  background: #f5f7fa;
+  padding: 20px;
+}
 </style>
 <style>
-.el-menu--popup { background: #001529 !important; }
-.el-menu--popup .el-menu-item { background: #001529 !important; color: #fff !important; min-width: 150px !important; }
-.el-menu--popup .el-menu-item:hover { background: #409eff !important; }
-.el-menu--popup .el-menu-item.is-active { background: #409eff !important; }
+.el-menu--popup {
+  background: #001529 !important;
+}
+.el-menu--popup .el-menu-item {
+  background: #001529 !important;
+  color: #fff !important;
+  min-width: 150px !important;
+}
+.el-menu--popup .el-menu-item:hover {
+  background: #409eff !important;
+}
+.el-menu--popup .el-menu-item.is-active {
+  background: #409eff !important;
+}
 </style>

@@ -6,7 +6,7 @@
         <el-button type="primary" @click="openAdd">新增供应商</el-button>
       </div>
     </template>
-    <el-table :data="list" border stripe v-loading="loading">
+    <el-table v-loading="loading" :data="list" border stripe>
       <el-table-column prop="code" label="供应商编码" width="120" />
       <el-table-column prop="name" label="供应商名称" min-width="150" />
       <el-table-column prop="contact_person" label="联系人" width="100" />
@@ -47,14 +47,15 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import api from '@/api'
+import type { Supplier } from '@/types'
 
-const list = ref<any[]>([])
+const list = ref<Supplier[]>([])
 const loading = ref(false)
 const showDialog = ref(false)
 const saving = ref(false)
 const isEdit = ref(false)
 const editId = ref<number | null>(null)
-const form = ref<any>({})
+const form = ref<Partial<Supplier>>({})
 const page = ref(1)
 const pageSize = ref(50)
 const total = ref(0)
@@ -62,7 +63,7 @@ const total = ref(0)
 async function fetch() {
   loading.value = true
   try {
-    const res: any = await api.get('/common/suppliers', { params: { page: page.value, page_size: pageSize.value } })
+    const res = await api.get('/common/suppliers', { params: { page: page.value, page_size: pageSize.value } }) as { data: Supplier[], total: number }
     list.value = res.data || []
     total.value = res.total || 0
   } finally {
@@ -77,7 +78,7 @@ function openAdd() {
   showDialog.value = true
 }
 
-function openEdit(row: any) {
+function openEdit(row: Supplier) {
   isEdit.value = true
   editId.value = row.id
   form.value = {
@@ -111,6 +112,14 @@ onMounted(fetch)
 </script>
 
 <style scoped>
-.page-header { display: flex; justify-content: space-between; align-items: center; }
-.pagination-wrap { margin-top: 16px; display: flex; justify-content: flex-end; }
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.pagination-wrap {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
 </style>

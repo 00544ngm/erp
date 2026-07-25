@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
 from typing import Optional
 from datetime import date, timedelta, datetime
+import secrets
 
 from app.database import get_db
 from app.auth import get_current_user, require_permission
@@ -11,13 +12,15 @@ from app.models.common import Customer
 from app.models.finance import Receivable
 from app.models.inventory import StockEntry, Warehouse
 from app.models.sale import SalesOrder, SalesOrderItem
-from app.schemas.sale import SalesOrderCreate
+from app.schemas import StatusUpdate, MsgResponse, StatusMsgResponse, PaginatedResponse
+from app.schemas.sale import SalesOrderCreate, SalesOrderFullOut, ImportPreviewResponse
 from app.services.excel_import import parse_workbook, resolve_item_id, get_or_create_item
+from app.api.audit import log_audit
 
 router = APIRouter()
 
 
-@router.get("/orders")
+@router.get("/orders", response_model=PaginatedResponse[SalesOrderFullOut])
 def list_orders(
     keyword: Optional[str] = None,
     status: Optional[str] = None,
@@ -52,7 +55,7 @@ def list_orders(
     return {"data": [_format_order(o) for o in orders], "total": total}
 
 
-@router.post("/orders/import-preview")
+@router.post("/orders/import-preview", response_model=ImportPreviewResponse)
 def import_preview(file: UploadFile = File(...), db: Session = Depends(get_db),
     user: User = Depends(get_current_user)):
     """解析 Excel 文件，返回预览数据"""
@@ -84,7 +87,7 @@ def import_preview(file: UploadFile = File(...), db: Session = Depends(get_db),
     return {"data": rows, "total": len(rows)}
 
 
-@router.get("/orders/{order_id}")
+@router.get("/orders/{order_id}", response_model=SalesOrderFullOut)
 def get_order(order_id: int, db: Session = Depends(get_db),
     user: User = Depends(get_current_user)):
     order = db.query(SalesOrder).options(
@@ -97,10 +100,10 @@ def get_order(order_id: int, db: Session = Depends(get_db),
     return _format_order(order)
 
 
-@router.post("/orders")
+@router.post("/orders", response_model=SalesOrderFullOut)
 def create_order(order: SalesOrderCreate, db: Session = Depends(get_db),
     user: User = Depends(require_permission("sale.create"))):
-    order_no = f"SO{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
+    order_no = f"SO{datetime.now().strftime('%Y%m%d%H%M%S%f')}{secrets.token_hex(2)}"
 
     db_order = SalesOrder(
         order_no=order_no,
@@ -154,12 +157,14 @@ def create_order(order: SalesOrderCreate, db: Session = Depends(get_db),
         db.add(db_item)
 
     db_order.total_amount = total
+    db.flush()
+    log_audit(db, user, "create", "sales_order", db_order.id, f"创建销售单 {db_order.order_no}")
     db.commit()
     db.refresh(db_order)
     return _format_order(db_order)
 
 
-@router.put("/orders/{order_id}")
+@router.put("/orders/{order_id}", response_model=SalesOrderFullOut)
 def update_order(order_id: int, order: SalesOrderCreate, db: Session = Depends(get_db),
     user: User = Depends(require_permission("sale.edit"))):
     db_order = db.query(SalesOrder).filter(SalesOrder.id == order_id).first()
@@ -217,11 +222,12 @@ def update_order(order_id: int, order: SalesOrderCreate, db: Session = Depends(g
         db.add(db_item)
 
     db_order.total_amount = total
+    log_audit(db, user, "update", "sales_order", order_id, f"编辑销售单 {db_order.order_no}")
     db.commit()
     return _format_order(db_order)
 
 
-@router.delete("/orders/{order_id}")
+@router.delete("/orders/{order_id}", response_model=MsgResponse)
 def delete_order(order_id: int, db: Session = Depends(get_db),
     user: User = Depends(require_permission("sale.delete"))):
     order = db.query(SalesOrder).filter(SalesOrder.id == order_id).first()
@@ -230,18 +236,19 @@ def delete_order(order_id: int, db: Session = Depends(get_db),
     if order.status != "draft":
         raise HTTPException(400, "只能删除草稿状态的订单")
     db.delete(order)
+    log_audit(db, user, "delete", "sales_order", order_id, f"删除销售单 {order.order_no}")
     db.commit()
     return {"msg": "ok"}
 
 
-@router.put("/orders/{order_id}/status")
-def update_order_status(order_id: int, data: dict, db: Session = Depends(get_db),
+@router.put("/orders/{order_id}/status", response_model=StatusMsgResponse)
+def update_order_status(order_id: int, data: StatusUpdate, db: Session = Depends(get_db),
     user: User = Depends(require_permission("sale.confirm"))):
     order = db.query(SalesOrder).filter(SalesOrder.id == order_id).first()
     if not order:
         raise HTTPException(404, "订单不存在")
 
-    new_status = data.get("status")
+    new_status = data.status
     if new_status not in ("draft", "confirmed", "delivered", "cancelled"):
         raise HTTPException(400, f"无效状态: {new_status}")
 
@@ -249,7 +256,10 @@ def update_order_status(order_id: int, data: dict, db: Session = Depends(get_db)
 
     # 禁止从终端状态回流
     if old_status in ("cancelled", "delivered"):
-        raise HTTPException(400, f"已{ '取消' if old_status == 'cancelled' else '发货' }的订单无法变更状态")
+        raise HTTPException(400, f"已{'取消' if old_status == 'cancelled' else '发货'}的订单无法变更状态")
+    # 禁止从已确认回退到草稿
+    if old_status == "confirmed" and new_status == "draft":
+        raise HTTPException(400, "已确认的订单无法回退到草稿状态")
 
     order.status = new_status
 
@@ -270,17 +280,22 @@ def update_order_status(order_id: int, data: dict, db: Session = Depends(get_db)
             )
             db.add(receivable)
 
-        # 发货前校验库存是否足够
+        # 发货前校验库存是否足够（使用行级锁防止并发超卖）
         for item in order.items:
             if item.warehouse_id:
+                db.query(StockEntry).filter(
+                    StockEntry.item_id == item.item_id,
+                    StockEntry.warehouse_id == item.warehouse_id,
+                ).with_for_update().all()
                 stock_qty = db.query(func.coalesce(func.sum(StockEntry.quantity), 0)).filter(
                     StockEntry.item_id == item.item_id,
                     StockEntry.warehouse_id == item.warehouse_id,
                 ).scalar()
                 stock_qty = float(stock_qty)
-                if stock_qty < item.quantity:
+                needed = item.total_weight or 0
+                if stock_qty < needed:
                     item_name = item.item_name or (item.item.name if item.item else "未知物料")
-                    raise HTTPException(400, f"库存不足: {item_name}（规格: {item.item_spec or '-'}）当前库存 {stock_qty}{item.unit}，需要 {item.quantity}{item.unit}")
+                    raise HTTPException(400, f"库存不足: {item_name}（规格: {item.item_spec or '-'}）当前库存 {stock_qty}kg，需要 {needed}kg")
 
         # 发货时创建出库库存记录（防重复）
         for item in order.items:
@@ -294,13 +309,17 @@ def update_order_status(order_id: int, data: dict, db: Session = Depends(get_db)
                     entry_type="outbound",
                     warehouse_id=item.warehouse_id,
                     item_id=item.item_id,
-                    quantity=-item.quantity,
-                    unit=item.unit,
+                    quantity=-(item.total_weight or 0),
+                    unit="kg",
                     ref_order_type="sale",
                     ref_order_id=order.id,
                 )
                 db.add(entry)
 
+    db.commit()
+    action_labels = {"confirmed": "确认", "delivered": "发货", "cancelled": "取消"}
+    label = action_labels.get(new_status, new_status)
+    log_audit(db, user, new_status, "sales_order", order_id, f"{label}销售单 {order.order_no}")
     db.commit()
     return {"msg": "ok", "status": new_status}
 
@@ -336,7 +355,7 @@ def _format_order(order: SalesOrder) -> dict:
             "item_material": oi.item_material or (item.material if item else None),
             "item_origin": oi.item_origin or (item.origin if item else None),
             "item_standard": oi.item_standard or (item.standard if item else None),
-            "item_theoretical_weight": oi.item_theoretical_weight if oi.item_theoretical_weight is not None else (item.theoretical_weight if item else None),
+            "item_theoretical_weight": oi.item_theoretical_weight,
         })
     customer_name = order.customer.name if order.customer else None
     return {

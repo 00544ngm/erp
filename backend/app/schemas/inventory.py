@@ -1,5 +1,6 @@
-from pydantic import BaseModel
+from datetime import datetime
 from typing import Optional
+from pydantic import BaseModel
 
 
 class ItemCreate(BaseModel):
@@ -62,3 +63,33 @@ class StockEntryCreate(BaseModel):
     ref_order_type: Optional[str] = None
     ref_order_id: Optional[int] = None
     remark: Optional[str] = None
+
+
+class StockItemOut(BaseModel):
+    item_id: int
+    item_code: str
+    item_name: str
+    item_spec: Optional[str] = None
+    item_category: Optional[str] = None
+    item_material: Optional[str] = None
+    warehouse_id: int
+    warehouse_name: str
+    quantity: float
+    unit: str
+
+
+class StockTransactionOut(BaseModel):
+    id: int
+    entry_no: str
+    entry_type: str
+    warehouse_id: int
+    warehouse_name: Optional[str] = None
+    item_id: int
+    item_name: Optional[str] = None
+    item_code: Optional[str] = None
+    quantity: float
+    unit: str
+    ref_order_type: Optional[str] = None
+    ref_order_id: Optional[int] = None
+    remark: Optional[str] = None
+    created_at: Optional[datetime] = None
