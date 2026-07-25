@@ -15,7 +15,14 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
-def column_exists(table: str, column: str) -> bool:
+def _table_exists(name: str) -> bool:
+    from sqlalchemy import inspect
+    conn = op.get_bind()
+    inspector = inspect(conn)
+    return name in inspector.get_table_names()
+
+
+def _column_exists(table: str, column: str) -> bool:
     from sqlalchemy import inspect
     conn = op.get_bind()
     inspector = inspect(conn)
@@ -25,11 +32,13 @@ def column_exists(table: str, column: str) -> bool:
 
 def upgrade() -> None:
     # 删除 purchase_order 的运费/其他费用字段（部分环境可能没有这些列）
-    if column_exists('purchase_order', 'other_cost'):
+    if _column_exists('purchase_order', 'other_cost'):
         op.drop_column('purchase_order', 'other_cost')
-    if column_exists('purchase_order', 'freight_cost'):
+    if _column_exists('purchase_order', 'freight_cost'):
         op.drop_column('purchase_order', 'freight_cost')
-    # 创建 freight_settlement 表
+    # 创建 freight_settlement 表（部分环境可能已存在）
+    if _table_exists('freight_settlement'):
+        return
     op.create_table('freight_settlement',
         sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
         sa.Column('sales_order_id', sa.Integer(), nullable=False),
