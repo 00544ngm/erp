@@ -9,8 +9,13 @@ export const useAppStore = defineStore('app', () => {
   const collapsed = ref(false)
   const token = ref(localStorage.getItem(TOKEN_KEY) || '')
   const userInfo = ref<User | null>(null)
+  const permissions = ref<string[]>([])
 
   const isLoggedIn = computed(() => !!token.value)
+
+  function hasPerm(code: string): boolean {
+    return permissions.value.includes(code)
+  }
 
   function toggleCollapsed() {
     collapsed.value = !collapsed.value
@@ -24,14 +29,16 @@ export const useAppStore = defineStore('app', () => {
   }
 
   async function fetchUserInfo() {
-    const res = await api.get('/common/me') as User
+    const res = await api.get('/common/me') as User & { permissions?: string[] }
     userInfo.value = res
+    permissions.value = res.permissions || []
     return res
   }
 
   function logout() {
     token.value = ''
     userInfo.value = null
+    permissions.value = []
     localStorage.removeItem(TOKEN_KEY)
   }
 
@@ -40,5 +47,5 @@ export const useAppStore = defineStore('app', () => {
     fetchUserInfo().catch(() => logout())
   }
 
-  return { collapsed, token, userInfo, isLoggedIn, toggleCollapsed, login, logout, fetchUserInfo }
+  return { collapsed, token, userInfo, permissions, isLoggedIn, hasPerm, toggleCollapsed, login, logout, fetchUserInfo }
 })

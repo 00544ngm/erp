@@ -13,7 +13,7 @@ function formatCell(val: unknown): string {
   return s
 }
 
-export function exportToCsv(data: Record<string, unknown>[], columns: Column[], filename: string) {
+function _exportCsv(data: Record<string, unknown>[], columns: Column[], filename: string) {
   const BOM = '﻿'
   const header = columns.map((c) => formatCell(c.label)).join(',')
   const rows = data.map((row) =>
@@ -35,4 +35,8 @@ export function exportToCsv(data: Record<string, unknown>[], columns: Column[], 
   URL.revokeObjectURL(url)
 }
 
-export const exportToExcel = exportToCsv
+/** 导出 CSV 文件 */
+export const exportToCsv = _exportCsv
+
+/** @deprecated 请使用 exportToCsv */
+export const exportToExcel = _exportCsv

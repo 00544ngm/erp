@@ -66,7 +66,9 @@
               <el-input v-model="form.code" :disabled="isEdit" />
             </el-form-item>
             <el-form-item label="品名" required>
-              <el-input v-model="form.name" />
+              <el-select v-model="form.name" clearable filterable allow-create style="width: 100%">
+                <el-option v-for="c in dictItemName" :key="c.id" :label="c.label" :value="c.label" />
+              </el-select>
             </el-form-item>
             <el-form-item label="类别">
               <el-select v-model="form.category" clearable style="width: 100%">
@@ -137,6 +139,7 @@ const dictMaterial = ref<DictEntry[]>([])
 const dictOrigin = ref<DictEntry[]>([])
 const dictStandard = ref<DictEntry[]>([])
 const dictUnit = ref<DictEntry[]>([])
+const dictItemName = ref<DictEntry[]>([])
 
 async function fetchItems() {
   loading.value = true
@@ -216,18 +219,20 @@ async function saveItem() {
 
 async function fetchDict() {
   try {
-    const [cat, mat, ori, std, unit] = await Promise.all([
+    const [cat, mat, ori, std, unit, inm] = await Promise.all([
       api.get('/common/dict/category'),
       api.get('/common/dict/material'),
       api.get('/common/dict/origin'),
       api.get('/common/dict/standard'),
       api.get('/common/dict/unit'),
+      api.get('/common/dict/item_name'),
     ])
     dictCategory.value = cat.data || []
     dictMaterial.value = mat.data || []
     dictOrigin.value = ori.data || []
     dictStandard.value = std.data || []
     dictUnit.value = unit.data || []
+    dictItemName.value = inm.data || []
   } catch (e: unknown) {
     ElMessage.error('获取字典数据失败')
   }

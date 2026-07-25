@@ -67,6 +67,7 @@ const dictTypes = [
   { key: 'standard', label: '标准' },
   { key: 'unit', label: '数量单位' },
   { key: 'spec', label: '规格' },
+  { key: 'item_name', label: '品名' },
 ]
 const activeType = ref('material')
 const items = ref<DictEntry[]>([])

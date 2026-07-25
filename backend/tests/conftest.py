@@ -84,9 +84,14 @@ def permissions(db):
         "finance.pay": "收款/付款",
         "inventory.view": "查看库存/物料",
         "inventory.manage": "管理物料/仓库",
+        "freight.view": "查看费用结算",
+        "freight.create": "创建费用结算",
+        "freight.edit": "编辑费用结算",
+        "freight.delete": "删除费用结算",
         "system.user": "用户管理",
         "system.role": "角色管理",
         "system.dict": "数据字典管理",
+        "auditlog.view": "查看审计日志",
     }.items():
         p = Permission(code=code, name=name)
         db.add(p)

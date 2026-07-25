@@ -34,6 +34,12 @@ const router = createRouter({
           meta: { title: '销售单' },
         },
         {
+          path: 'freight/settlement',
+          name: 'FreightSettlement',
+          component: () => import('../views/freight/SettlementList.vue'),
+          meta: { title: '费用结算' },
+        },
+        {
           path: 'finance/summary',
           name: 'FinanceSummary',
           component: () => import('../views/finance/Summary.vue'),

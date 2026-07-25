@@ -53,6 +53,15 @@ class TestItems:
         assert item.name == "新名"
         assert item.spec == "新规格"
 
+    def test_update_item_not_found(self, client, admin_headers):
+        resp = client.put("/api/inventory/items/99999", json={"name": "不存在"},
+                          headers=admin_headers)
+        assert resp.status_code == 404
+
+    def test_get_item_not_found(self, client, admin_headers):
+        resp = client.get("/api/inventory/items/99999", headers=admin_headers)
+        assert resp.status_code == 404
+
 
 class TestWarehouses:
     def test_create_warehouse(self, client, db, admin_headers):

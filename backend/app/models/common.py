@@ -8,7 +8,7 @@ class DictEntry(Base):
     __tablename__ = "dict_entry"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    dict_type = Column(String(50), nullable=False, comment="字典类型: material/origin/standard/category")
+    dict_type = Column(String(50), nullable=False, comment="字典类型: material/origin/standard/category/unit/spec/item_name")
     label = Column(String(100), nullable=False, comment="显示值")
     sort_order = Column(Integer, default=0, comment="排序号")
     is_active = Column(Boolean, default=True)

@@ -14,6 +14,7 @@ from app.models.finance import Receivable, Payable  # noqa: F401
 from app.models.inventory import Item, Warehouse, StockEntry  # noqa: F401
 from app.models.auth import Role, Permission, RolePermission  # noqa: F401
 from app.models.audit import AuditLog  # noqa: F401
+from app.models.freight import FreightSettlement  # noqa: F401
 
 
 @asynccontextmanager
@@ -57,6 +58,10 @@ async def lifespan(app: FastAPI):
             "sale.edit": "编辑销售单",
             "sale.delete": "删除销售单",
             "sale.confirm": "确认/发货销售单",
+            "freight.view": "查看费用结算",
+            "freight.create": "创建费用结算",
+            "freight.edit": "编辑费用结算",
+            "freight.delete": "删除费用结算",
             "finance.view": "查看财务",
             "finance.pay": "收款/付款",
             "inventory.view": "查看库存/物料",
@@ -80,14 +85,16 @@ async def lifespan(app: FastAPI):
             admin_role = Role(name="超级管理员", code="admin", description="拥有所有权限")
             db.add(admin_role)
             db.flush()
-            for p in perm_map.values():
-                rp = db.query(RolePermission).filter(
-                    RolePermission.role_id == admin_role.id,
-                    RolePermission.permission_id == p.id,
-                ).first()
-                if not rp:
-                    db.add(RolePermission(role_id=admin_role.id, permission_id=p.id))
-            db.flush()
+
+        # 确保所有权限都关联到 admin 角色（包括后续新增的权限）
+        for p in perm_map.values():
+            rp = db.query(RolePermission).filter(
+                RolePermission.role_id == admin_role.id,
+                RolePermission.permission_id == p.id,
+            ).first()
+            if not rp:
+                db.add(RolePermission(role_id=admin_role.id, permission_id=p.id))
+        db.flush()
 
         existing_ur = db.query(UserRole).filter(
             UserRole.user_id == admin.id,
@@ -118,4 +125,12 @@ app.include_router(router)
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok"}
+    from sqlalchemy import text
+    db_ok = True
+    try:
+        db = SessionLocal()
+        db.execute(text("SELECT 1"))
+        db.close()
+    except Exception:
+        db_ok = False
+    return {"status": "ok", "database": "connected" if db_ok else "disconnected"}

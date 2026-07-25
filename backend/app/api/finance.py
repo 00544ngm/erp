@@ -1,6 +1,6 @@
 from datetime import date
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
 
@@ -12,6 +12,7 @@ from app.schemas.finance import PaymentCreate, AccountSummary, ReceivableOut, Pa
 from app.api.audit import log_audit
 from app.models.common import Customer, Supplier
 from app.models.finance import Receivable, Payable
+from app.models.freight import FreightSettlement
 
 router = APIRouter()
 
@@ -62,6 +63,19 @@ def get_summary(db: Session = Depends(get_db),
     ).scalar()
     overdue_payable = float(overdue_payable)
 
+    freight_cost_total = db.query(func.coalesce(func.sum(FreightSettlement.freight_cost), 0)).scalar()
+    freight_cost_total = float(freight_cost_total)
+    freight_tax_total = db.query(func.coalesce(func.sum(FreightSettlement.freight_tax), 0)).scalar()
+    freight_tax_total = float(freight_tax_total)
+    freight_total_all = db.query(func.coalesce(func.sum(FreightSettlement.freight_total), 0)).scalar()
+    freight_total_all = float(freight_total_all)
+    other_cost_total = db.query(func.coalesce(func.sum(FreightSettlement.other_cost), 0)).scalar()
+    other_cost_total = float(other_cost_total)
+    other_tax_total = db.query(func.coalesce(func.sum(FreightSettlement.other_tax), 0)).scalar()
+    other_tax_total = float(other_tax_total)
+    other_total_all = db.query(func.coalesce(func.sum(FreightSettlement.other_total), 0)).scalar()
+    other_total_all = float(other_total_all)
+
     return {
         "total_receivable": float(total_receivable),
         "total_paid": total_paid,
@@ -69,11 +83,17 @@ def get_summary(db: Session = Depends(get_db),
         "total_payable": float(total_payable),
         "total_paid_payable": total_paid_payable,
         "balance_payable": balance_payable,
-        "profit": float(total_receivable) - float(total_payable),
+        "profit": float(total_receivable) - float(total_payable) - freight_total_all - other_total_all,
         "unpaid_receivable_count": unpaid_receivable_count,
         "unpaid_payable_count": unpaid_payable_count,
         "overdue_receivable": float(overdue_receivable),
         "overdue_payable": float(overdue_payable),
+        "total_freight_cost": freight_cost_total,
+        "total_other_cost": other_cost_total,
+        "freight_tax": freight_tax_total,
+        "freight_total": freight_total_all,
+        "other_tax": other_tax_total,
+        "other_total": other_total_all,
     }
 
 
@@ -184,7 +204,7 @@ def list_payable(
 
 
 @router.post("/receivable/{receivable_id}/pay", response_model=MsgResponse)
-def pay_receivable(receivable_id: int, data: PaymentCreate, db: Session = Depends(get_db),
+def pay_receivable(receivable_id: int, data: PaymentCreate, request: Request, db: Session = Depends(get_db),
     user: User = Depends(require_permission("finance.pay"))):
     item = db.query(Receivable).filter(Receivable.id == receivable_id).first()
     if not item:
@@ -197,13 +217,13 @@ def pay_receivable(receivable_id: int, data: PaymentCreate, db: Session = Depend
     item.paid_amount = float(item.paid_amount or 0) + amount
     item.balance = float(item.balance or 0) - amount
     item.status = "paid" if float(item.balance or 0) <= 0 else "partial"
-    log_audit(db, user, "pay", "receivable", receivable_id, f"收款 ¥{amount:.2f}，单据 {item.voucher_no}")
+    log_audit(db, user, "pay", "receivable", receivable_id, f"收款 ¥{amount:.2f}，单据 {item.voucher_no}", ip_address=request.client.host if request.client else None)
     db.commit()
     return {"msg": "ok"}
 
 
 @router.post("/payable/{payable_id}/pay", response_model=MsgResponse)
-def pay_payable(payable_id: int, data: PaymentCreate, db: Session = Depends(get_db),
+def pay_payable(payable_id: int, data: PaymentCreate, request: Request, db: Session = Depends(get_db),
     user: User = Depends(require_permission("finance.pay"))):
     item = db.query(Payable).filter(Payable.id == payable_id).first()
     if not item:
@@ -216,6 +236,6 @@ def pay_payable(payable_id: int, data: PaymentCreate, db: Session = Depends(get_
     item.paid_amount = float(item.paid_amount or 0) + amount
     item.balance = float(item.balance or 0) - amount
     item.status = "paid" if float(item.balance or 0) <= 0 else "partial"
-    log_audit(db, user, "pay", "payable", payable_id, f"付款 ¥{amount:.2f}，单据 {item.voucher_no}")
+    log_audit(db, user, "pay", "payable", payable_id, f"付款 ¥{amount:.2f}，单据 {item.voucher_no}", ip_address=request.client.host if request.client else None)
     db.commit()
     return {"msg": "ok"}

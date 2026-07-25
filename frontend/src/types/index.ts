@@ -99,7 +99,6 @@ export interface PurchaseOrderItem {
   untaxed_unit_price?: number
   untaxed_amount?: number
   tax_amount?: number
-  non_tax_amount?: number
   contract_no?: string
   remark?: string
   item_name?: string
@@ -145,7 +144,6 @@ export interface SalesOrderItem {
   untaxed_unit_price?: number
   untaxed_amount?: number
   tax_amount?: number
-  non_tax_amount?: number
   contract_no?: string
   remark?: string
   item_name?: string
@@ -213,6 +211,12 @@ export interface AccountSummary {
   total_paid_payable: number
   balance_payable: number
   profit: number
+  total_freight_cost?: number
+  total_other_cost?: number
+  freight_tax?: number
+  freight_total?: number
+  other_tax?: number
+  other_total?: number
   unpaid_receivable_count?: number
   unpaid_payable_count?: number
   overdue_receivable?: number
@@ -279,7 +283,6 @@ export interface ImportPreviewRow {
   untaxed_unit_price?: number
   untaxed_amount?: number
   tax_amount?: number
-  non_tax_amount?: number
   contract_no?: string
   remark?: string
   [key: string]: unknown
@@ -294,5 +297,22 @@ export interface AuditLog {
   resource_id?: number
   detail?: string
   ip_address?: string
+  created_at?: string
+}
+
+// ─── 费用结算 ────────────────────────────────────────────
+export interface FreightSettlement {
+  id: number
+  sales_order_id: number
+  order_no?: string
+  customer_name?: string
+  order_date?: string
+  freight_cost: number
+  freight_tax: number
+  freight_total: number
+  other_cost: number
+  other_tax: number
+  other_total: number
+  remark?: string
   created_at?: string
 }

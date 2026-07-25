@@ -60,8 +60,8 @@
               </el-col>
               <el-col :span="7">
                 <el-form-item label="品名">
-                  <el-select v-model="itemForm.item_id" filterable style="width: 100%" @change="onItemChange">
-                    <el-option v-for="i in allItems" :key="i.id" :label="i.name" :value="i.id" />
+                  <el-select v-model="itemForm.item_name" clearable filterable allow-create style="width: 100%">
+                    <el-option v-for="c in dictItemName" :key="c.label" :label="c.label" :value="c.label" />
                   </el-select>
                 </el-form-item>
               </el-col>
@@ -337,7 +337,7 @@
           <el-descriptions-item label="预计到货">{{ currentOrder.expected_date || '-' }}</el-descriptions-item>
           <el-descriptions-item label="状态">{{ statusMap[currentOrder.status] }}</el-descriptions-item>
           <el-descriptions-item label="含税总金额">¥{{ currentOrder.total_amount?.toFixed(2) }}</el-descriptions-item>
-          <el-descriptions-item label="备注" :span="3">{{ currentOrder.remark || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="备注" :span="4">{{ currentOrder.remark || '-' }}</el-descriptions-item>
         </el-descriptions>
         <el-table :data="currentOrder.items" border stripe style="margin-top: 16px" max-height="60vh">
           <el-table-column type="index" label="#" width="50" fixed />
@@ -383,18 +383,21 @@
       @close="resetImport"
     >
       <template v-if="!importPreview.length">
+        <div style="text-align: center; margin-bottom: 12px">
+          <el-button @click="downloadTemplate" size="small">下载导入模板</el-button>
+        </div>
         <el-upload
           drag
           :auto-upload="false"
           :show-file-list="false"
-          accept=".xlsx,.xls"
+          accept=".xlsx,.xls,.csv"
           :on-change="handleImportFile"
           style="margin-bottom: 16px"
         >
           <el-icon :size="48" style="color: #409eff"><UploadFilled /></el-icon>
-          <div style="font-size: 14px; margin-top: 8px">拖拽或点击选择 Excel 文件</div>
+          <div style="font-size: 14px; margin-top: 8px">拖拽或点击选择 Excel / CSV 文件</div>
           <template #tip>
-            <div style="font-size: 12px; color: #999; margin-top: 4px">支持 .xlsx / .xls 格式，23 列标准模板</div>
+            <div style="font-size: 12px; color: #999; margin-top: 4px">支持 .xlsx / .xls / .csv 格式</div>
           </template>
         </el-upload>
         <div v-if="importLoading" style="text-align: center; padding: 20px">
@@ -414,7 +417,7 @@
             <el-form-item label="日期">
               <el-date-picker v-model="importForm.order_date" type="date" style="width: 160px" />
             </el-form-item>
-            <el-form-item label="共 {{ importPreview.length }} 行">
+            <el-form-item :label="`共 ${importPreview.length} 行`">
               <el-tag type="info">{{ importPreview.length }} 项明细</el-tag>
             </el-form-item>
           </el-form>
@@ -474,7 +477,7 @@ import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api, { getErrMsg } from '@/api'
 import { exportToExcel } from '@/utils/exportToExcel'
-import type { PurchaseOrder, PurchaseOrderItem, Supplier, Item, Warehouse, DictEntry, DateRange, ImportPreviewRow } from '@/types'
+import type { PurchaseOrder, PurchaseOrderItem, Supplier, Warehouse, DictEntry, DateRange, ImportPreviewRow } from '@/types'
 
 const orders = ref<PurchaseOrder[]>([])
 const loading = ref(false)
@@ -495,8 +498,8 @@ const showForm = ref(false)
 const saving = ref(false)
 const editId = ref<number | null>(null)
 const suppliers = ref<Supplier[]>([])
-const allItems = ref<Item[]>([])
 const warehouses = ref<Warehouse[]>([])
+const dictItemName = ref<DictEntry[]>([])
 const units = ref<DictEntry[]>([])
 const dictCategory = ref<DictEntry[]>([])
 const dictMaterial = ref<DictEntry[]>([])
@@ -540,10 +543,6 @@ const itemForm = ref<Partial<PurchaseOrderItem>>({
   item_theoretical_weight: undefined,
 })
 
-function getItemInfo(itemId: number) {
-  return allItems.value.find((i) => i.id === itemId)
-}
-
 function onTheoreticalWeightChange() {
   if (itemForm.value.pricing_standard === '理计') {
     calcTotalWeight()
@@ -570,23 +569,10 @@ function calcItem() {
   row.tax_amount = Math.round((row.taxed_amount - row.untaxed_amount) * 100) / 100
 }
 
-function onItemChange() {
-  const info = getItemInfo(itemForm.value.item_id!)
-  if (info) {
-    itemForm.value.item_category = info.category || ''
-    itemForm.value.item_spec = info.spec || ''
-    itemForm.value.item_material = info.material || ''
-    itemForm.value.item_origin = info.origin || ''
-    itemForm.value.item_standard = info.standard || ''
-  }
-  if (itemForm.value.pricing_standard === '理计') {
-    calcTotalWeight()
-  }
-}
-
 function resetItemForm() {
   itemForm.value = {
     item_id: undefined,
+    item_name: '',
     warehouse_id: undefined,
     package_no: '',
     actual_weight: undefined,
@@ -612,9 +598,7 @@ function resetItemForm() {
 
 function addItem() {
   const row = { ...itemForm.value } as PurchaseOrderItem
-  const info = getItemInfo(row.item_id)
-  row.item_name = info?.name || ''
-  if (!row.item_spec) row.item_spec = info?.spec || ''
+  row.item_name = row.item_name || ''
   form.value.items.push(row)
   resetItemForm()
 }
@@ -665,6 +649,8 @@ async function fetchOrders() {
     const res = await api.get('/purchase/orders', { params }) as { data: PurchaseOrder[]; total: number }
     orders.value = res.data.map((o: PurchaseOrder) => ({ ...o, item_count: o.items?.length || 0 }))
     total.value = res.total
+  } catch (e: unknown) {
+    ElMessage.error(getErrMsg(e, '获取采购单列表失败'))
   } finally {
     loading.value = false
   }
@@ -845,6 +831,10 @@ const importForm = ref<{ supplier_id: number | null; order_date: string }>({
   order_date: new Date().toISOString().slice(0, 10),
 })
 
+function downloadTemplate() {
+  window.open('/api/common/import-template', '_blank')
+}
+
 async function handleImportFile(uploadFile: { raw: File }) {
   importLoading.value = true
   try {
@@ -856,6 +846,7 @@ async function handleImportFile(uploadFile: { raw: File }) {
     importPreview.value = res.data || []
   } catch (err: unknown) {
     importPreview.value = []
+    ElMessage.error(getErrMsg(err, '文件解析失败，请检查格式'))
   } finally {
     importLoading.value = false
   }
@@ -889,7 +880,6 @@ async function confirmImport() {
         untaxed_unit_price: row.untaxed_unit_price,
         untaxed_amount: row.untaxed_amount,
         tax_amount: row.tax_amount,
-        non_tax_amount: row.non_tax_amount,
         contract_no: row.contract_no,
         remark: row.remark,
         item_name: row.item_name,
@@ -920,9 +910,8 @@ function resetImport() {
 
 onMounted(async () => {
   fetchOrders()
-  const [sRes, iRes, wRes, uRes, catRes, matRes, oriRes, stdRes, specRes] = await Promise.all([
+  const [sRes, wRes, uRes, catRes, matRes, oriRes, stdRes, specRes, inmRes] = await Promise.all([
     api.get('/common/suppliers'),
-    api.get('/inventory/items', { params: { page_size: 200 } }),
     api.get('/inventory/warehouses'),
     api.get('/common/dict/unit'),
     api.get('/common/dict/category'),
@@ -930,9 +919,9 @@ onMounted(async () => {
     api.get('/common/dict/origin'),
     api.get('/common/dict/standard'),
     api.get('/common/dict/spec'),
+    api.get('/common/dict/item_name'),
   ])
   suppliers.value = sRes.data || []
-  allItems.value = iRes.data || []
   warehouses.value = wRes.data || []
   units.value = uRes.data || []
   dictCategory.value = catRes.data || []
@@ -940,6 +929,7 @@ onMounted(async () => {
   dictOrigin.value = oriRes.data || []
   dictStandard.value = stdRes.data || []
   dictSpec.value = specRes.data || []
+  dictItemName.value = inmRes.data || []
 })
 </script>
 

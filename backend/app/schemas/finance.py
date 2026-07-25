@@ -11,6 +11,12 @@ class AccountSummary(BaseModel):
     total_paid_payable: float = 0
     balance_payable: float = 0
     profit: float = 0
+    total_freight_cost: float = 0
+    total_other_cost: float = 0
+    freight_tax: float = 0
+    freight_total: float = 0
+    other_tax: float = 0
+    other_total: float = 0
     unpaid_receivable_count: int = 0
     unpaid_payable_count: int = 0
     overdue_receivable: float = 0

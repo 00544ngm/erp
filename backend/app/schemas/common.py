@@ -79,6 +79,7 @@ class DictEntryOut(BaseModel):
 class DictSeedResponse(BaseModel):
     msg: str
     inserted: int
+    reset: Optional[bool] = None
 
 
 class UserProfile(BaseModel):
@@ -86,3 +87,4 @@ class UserProfile(BaseModel):
     username: str
     display_name: str
     roles: list[UserRoleBrief]
+    permissions: list[str] = []

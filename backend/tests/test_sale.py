@@ -91,7 +91,7 @@ class TestSaleStatusFlow:
             "order_date": "2026-07-01",
             "items": [{
                 "item_id": item.id, "warehouse_id": wh.id,
-                "quantity": 999, "unit": "吨", "taxed_amount": 50000,
+                "quantity": 999, "unit": "吨", "total_weight": 999, "actual_weight": 999, "taxed_amount": 50000,
             }]
         }
         resp = client.post("/api/sale/orders", json=payload, headers=admin_headers)
@@ -116,7 +116,7 @@ class TestSaleStatusFlow:
             "order_date": "2026-07-01",
             "items": [{
                 "item_id": item.id, "warehouse_id": wh.id,
-                "quantity": 10, "unit": "吨", "taxed_amount": 42000,
+                "quantity": 10, "unit": "吨", "total_weight": 10, "actual_weight": 10, "taxed_amount": 42000,
             }]
         }
         resp = client.post("/api/sale/orders", json=payload, headers=admin_headers)

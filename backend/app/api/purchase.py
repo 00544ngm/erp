@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
 from sqlalchemy.orm import Session, joinedload
 from typing import Optional
 from datetime import date, timedelta, datetime
@@ -57,24 +57,23 @@ def list_orders(
 @router.post("/orders/import-preview", response_model=ImportPreviewResponse)
 def import_preview(file: UploadFile = File(...), db: Session = Depends(get_db),
     user: User = Depends(get_current_user)):
-    """解析 Excel 文件，返回预览数据"""
-    if not file.filename or not file.filename.endswith((".xlsx", ".xls")):
-        raise HTTPException(400, "请上传 .xlsx 或 .xls 文件")
-
+    """解析 Excel 或 CSV 文件，返回预览数据"""
     content = file.file.read()
+    if not content:
+        raise HTTPException(400, "上传文件为空")
     try:
-        rows = parse_workbook(content)
+        rows = parse_workbook(content, file.filename or "")
     except Exception as e:
         raise HTTPException(400, f"文件解析失败: {e}")
 
     if not rows:
         raise HTTPException(400, "文件中没有有效数据")
 
-    # 映射仓库名→ID 和物料名→ID
-    warehouses = {w.name: w.id for w in db.query(Warehouse).all()}
+    # 映射仓库名→ID 和物料名→ID（仓库名去空格）
+    warehouses = {w.name.strip(): w.id for w in db.query(Warehouse).all()}
     for row in rows:
         wh_name = row.get("warehouse_name")
-        row["warehouse_id"] = warehouses.get(wh_name) if wh_name else None
+        row["warehouse_id"] = warehouses.get(wh_name.strip()) if wh_name else None
 
         # 物料自动匹配
         row["item_id"] = resolve_item_id(
@@ -100,7 +99,7 @@ def get_order(order_id: int, db: Session = Depends(get_db),
 
 
 @router.post("/orders", response_model=PurchaseOrderFullOut)
-def create_order(order: PurchaseOrderCreate, db: Session = Depends(get_db),
+def create_order(order: PurchaseOrderCreate, request: Request, db: Session = Depends(get_db),
     user: User = Depends(require_permission("purchase.create"))):
     order_no = f"PO{datetime.now().strftime('%Y%m%d%H%M%S%f')}{secrets.token_hex(2)}"
 
@@ -124,6 +123,13 @@ def create_order(order: PurchaseOrderCreate, db: Session = Depends(get_db),
                 origin=item.item_origin, standard=item.item_standard,
                 theoretical_weight=item.item_theoretical_weight, unit=item.unit or "件",
             )
+        # 自动补算含税金额：如果 taxed_amount 为空但单价和重量都有
+        if item.taxed_amount is None and item.taxed_unit_price is not None and item.total_weight is not None:
+            item.taxed_amount = round(item.taxed_unit_price * item.total_weight, 2)
+        if item.untaxed_amount is None and item.taxed_amount is not None:
+            item.untaxed_amount = round(item.taxed_amount / 1.13, 2)
+        if item.tax_amount is None and item.taxed_amount is not None and item.untaxed_amount is not None:
+            item.tax_amount = round(item.taxed_amount - item.untaxed_amount, 2)
         db_item = PurchaseOrderItem(
             item_id=resolved_item_id,
             warehouse_id=item.warehouse_id,
@@ -138,7 +144,6 @@ def create_order(order: PurchaseOrderCreate, db: Session = Depends(get_db),
             untaxed_unit_price=item.untaxed_unit_price,
             untaxed_amount=item.untaxed_amount,
             tax_amount=item.tax_amount,
-            non_tax_amount=item.non_tax_amount,
             contract_no=item.contract_no,
             remark=item.remark,
             item_name=item.item_name,
@@ -155,14 +160,14 @@ def create_order(order: PurchaseOrderCreate, db: Session = Depends(get_db),
     db_order.total_amount = total
     db.add(db_order)
     db.flush()
-    log_audit(db, user, "create", "purchase_order", db_order.id, f"创建采购单 {db_order.order_no}")
+    log_audit(db, user, "create", "purchase_order", db_order.id, f"创建采购单 {db_order.order_no}", ip_address=request.client.host if request.client else None)
     db.commit()
     db.refresh(db_order)
     return _format_order(db_order)
 
 
 @router.put("/orders/{order_id}", response_model=PurchaseOrderFullOut)
-def update_order(order_id: int, order: PurchaseOrderCreate, db: Session = Depends(get_db),
+def update_order(order_id: int, order: PurchaseOrderCreate, request: Request, db: Session = Depends(get_db),
     user: User = Depends(require_permission("purchase.edit"))):
     db_order = db.query(PurchaseOrder).filter(PurchaseOrder.id == order_id).first()
     if not db_order:
@@ -188,6 +193,13 @@ def update_order(order_id: int, order: PurchaseOrderCreate, db: Session = Depend
                 origin=item.item_origin, standard=item.item_standard,
                 theoretical_weight=item.item_theoretical_weight, unit=item.unit or "件",
             )
+        # 自动补算含税金额
+        if item.taxed_amount is None and item.taxed_unit_price is not None and item.total_weight is not None:
+            item.taxed_amount = round(item.taxed_unit_price * item.total_weight, 2)
+        if item.untaxed_amount is None and item.taxed_amount is not None:
+            item.untaxed_amount = round(item.taxed_amount / 1.13, 2)
+        if item.tax_amount is None and item.taxed_amount is not None and item.untaxed_amount is not None:
+            item.tax_amount = round(item.taxed_amount - item.untaxed_amount, 2)
         taxed = item.taxed_amount or 0
         total += taxed
         db_item = PurchaseOrderItem(
@@ -205,7 +217,6 @@ def update_order(order_id: int, order: PurchaseOrderCreate, db: Session = Depend
             untaxed_unit_price=item.untaxed_unit_price,
             untaxed_amount=item.untaxed_amount,
             tax_amount=item.tax_amount,
-            non_tax_amount=item.non_tax_amount,
             contract_no=item.contract_no,
             remark=item.remark,
             item_name=item.item_name,
@@ -219,7 +230,7 @@ def update_order(order_id: int, order: PurchaseOrderCreate, db: Session = Depend
         db.add(db_item)
 
     db_order.total_amount = total
-    log_audit(db, user, "update", "purchase_order", order_id, f"编辑采购单 {db_order.order_no}")
+    log_audit(db, user, "update", "purchase_order", order_id, f"编辑采购单 {db_order.order_no}", ip_address=request.client.host if request.client else None)
     db.commit()
     return _format_order(db_order)
 
@@ -246,7 +257,6 @@ def _format_order(order: PurchaseOrder) -> dict:
             "untaxed_unit_price": oi.untaxed_unit_price,
             "untaxed_amount": oi.untaxed_amount,
             "tax_amount": oi.tax_amount,
-            "non_tax_amount": oi.non_tax_amount,
             "contract_no": oi.contract_no,
             "remark": oi.remark,
             "item_name": oi.item_name or (item.name if item else None),
@@ -273,7 +283,7 @@ def _format_order(order: PurchaseOrder) -> dict:
 
 
 @router.delete("/orders/{order_id}", response_model=MsgResponse)
-def delete_order(order_id: int, db: Session = Depends(get_db),
+def delete_order(order_id: int, request: Request, db: Session = Depends(get_db),
     user: User = Depends(require_permission("purchase.delete"))):
     order = db.query(PurchaseOrder).filter(PurchaseOrder.id == order_id).first()
     if not order:
@@ -281,13 +291,13 @@ def delete_order(order_id: int, db: Session = Depends(get_db),
     if order.status != "draft":
         raise HTTPException(400, "只能删除草稿状态的订单")
     db.delete(order)
-    log_audit(db, user, "delete", "purchase_order", order_id, f"删除采购单 {order.order_no}")
+    log_audit(db, user, "delete", "purchase_order", order_id, f"删除采购单 {order.order_no}", ip_address=request.client.host if request.client else None)
     db.commit()
     return {"msg": "ok"}
 
 
 @router.put("/orders/{order_id}/status", response_model=StatusMsgResponse)
-def update_order_status(order_id: int, data: StatusUpdate, db: Session = Depends(get_db),
+def update_order_status(order_id: int, data: StatusUpdate, request: Request, db: Session = Depends(get_db),
     user: User = Depends(require_permission("purchase.confirm"))):
     order = db.query(PurchaseOrder).filter(PurchaseOrder.id == order_id).first()
     if not order:
@@ -336,7 +346,7 @@ def update_order_status(order_id: int, data: StatusUpdate, db: Session = Depends
                     entry_type="inbound",
                     warehouse_id=item.warehouse_id,
                     item_id=item.item_id,
-                    quantity=item.total_weight or 0,
+                    quantity=item.actual_weight or 0,
                     unit="kg",
                     ref_order_type="purchase",
                     ref_order_id=order.id,
@@ -346,6 +356,6 @@ def update_order_status(order_id: int, data: StatusUpdate, db: Session = Depends
     db.commit()
     action_labels = {"confirmed": "确认", "received": "入库", "cancelled": "取消"}
     label = action_labels.get(new_status, new_status)
-    log_audit(db, user, new_status, "purchase_order", order_id, f"{label}采购单 {order.order_no}")
+    log_audit(db, user, new_status, "purchase_order", order_id, f"{label}采购单 {order.order_no}", ip_address=request.client.host if request.client else None)
     db.commit()
     return {"msg": "ok", "status": new_status}

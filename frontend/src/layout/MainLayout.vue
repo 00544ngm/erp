@@ -17,15 +17,19 @@
           <el-icon><HomeFilled /></el-icon>
           <span>首页</span>
         </el-menu-item>
-        <el-menu-item index="/purchase/orders">
+        <el-menu-item v-if="store.hasPerm('purchase.view')" index="/purchase/orders">
           <el-icon><ShoppingCart /></el-icon>
           <span>采购管理</span>
         </el-menu-item>
-        <el-menu-item index="/sale/orders">
+        <el-menu-item v-if="store.hasPerm('sale.view')" index="/sale/orders">
           <el-icon><TrendCharts /></el-icon>
           <span>销售管理</span>
         </el-menu-item>
-        <el-sub-menu index="finance">
+        <el-menu-item v-if="store.hasPerm('freight.view')" index="/freight/settlement">
+          <el-icon><Money /></el-icon>
+          <span>费用结算</span>
+        </el-menu-item>
+        <el-sub-menu v-if="store.hasPerm('finance.view')" index="finance">
           <template #title>
             <el-icon><Money /></el-icon>
             <span>财务管理</span>
@@ -34,7 +38,7 @@
           <el-menu-item index="/finance/receivable">应收款</el-menu-item>
           <el-menu-item index="/finance/payable">应付款</el-menu-item>
         </el-sub-menu>
-        <el-sub-menu index="inventory">
+        <el-sub-menu v-if="store.hasPerm('inventory.view')" index="inventory">
           <template #title>
             <el-icon><Box /></el-icon>
             <span>库存管理</span>
@@ -43,19 +47,19 @@
           <el-menu-item index="/inventory/stock">库存查询</el-menu-item>
           <el-menu-item index="/inventory/warehouses">仓库管理</el-menu-item>
         </el-sub-menu>
-        <el-sub-menu index="system">
+        <el-sub-menu v-if="store.hasPerm('system.user') || store.hasPerm('system.role') || store.hasPerm('system.dict')" index="system">
           <template #title>
             <el-icon><Setting /></el-icon>
             <span>系统设置</span>
           </template>
           <el-menu-item index="/system/customers">客户管理</el-menu-item>
           <el-menu-item index="/system/suppliers">供应商管理</el-menu-item>
-          <el-menu-item index="/system/dict">数据字典</el-menu-item>
+          <el-menu-item v-if="store.hasPerm('system.dict')" index="/system/dict">数据字典</el-menu-item>
           <el-divider style="border-color: #333; margin: 4px 0" />
-          <el-menu-item index="/system/users">用户管理</el-menu-item>
-          <el-menu-item index="/system/roles">角色管理</el-menu-item>
+          <el-menu-item v-if="store.hasPerm('system.user')" index="/system/users">用户管理</el-menu-item>
+          <el-menu-item v-if="store.hasPerm('system.role')" index="/system/roles">角色管理</el-menu-item>
           <el-divider style="border-color: #333; margin: 4px 0" />
-          <el-menu-item index="/system/audit-log">审计日志</el-menu-item>
+          <el-menu-item v-if="store.hasPerm('auditlog.view')" index="/system/audit-log">审计日志</el-menu-item>
         </el-sub-menu>
       </el-menu>
     </el-aside>
