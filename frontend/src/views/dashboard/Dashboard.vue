@@ -201,7 +201,7 @@ onMounted(async () => {
   loadingPO.value = true
   loadingSO.value = true
   await Promise.all([
-    api.get('/finance/summary').then(r => { summary.value = r as AccountSummary }).catch(() => {}),
+    api.get('/finance/summary').then(r => { summary.value = r as unknown as AccountSummary }).catch(() => {}),
     api.get('/purchase/orders', { params: { page: 1, page_size: 5 } }).then(r => {
       recentPurchase.value = (r.data || []).map((o: PurchaseOrder) => ({ ...o, item_count: o.items?.length || 0 }))
     }).catch(() => {}),

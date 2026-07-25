@@ -254,7 +254,7 @@ export interface DictEntry {
 }
 
 // ─── 通用 ──────────────────────────────────────────────────
-export type DateRange = [string, string] | null
+export type DateRange = [Date, Date] | null
 
 export interface ImportPreviewRow {
   item_name?: string
