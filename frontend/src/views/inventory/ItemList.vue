@@ -41,9 +41,12 @@
         <el-table-column prop="standard" label="标准" min-width="160" />
         <el-table-column prop="theoretical_weight" label="理计单重(kg)" width="120" />
         <el-table-column prop="unit" label="单位" width="60" />
-        <el-table-column label="操作" width="100" fixed="right">
+        <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="editItem(row)">编辑</el-button>
+            <el-popconfirm title="确定删除该物料？" @confirm="deleteItem(row)">
+              <template #reference><el-button type="danger" link>删除</el-button></template>
+            </el-popconfirm>
           </template>
         </el-table-column>
       </el-table>
@@ -214,6 +217,15 @@ async function saveItem() {
     ElMessage.error(getErrMsg(e, '保存失败'))
   } finally {
     saving.value = false
+  }
+}
+
+async function deleteItem(row: Item) {
+  try {
+    await api.delete(`/inventory/items/${row.id}`)
+    fetchItems()
+  } catch (e: unknown) {
+    ElMessage.error(getErrMsg(e, '删除失败'))
   }
 }
 

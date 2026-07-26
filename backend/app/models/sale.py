@@ -14,12 +14,14 @@ class SalesOrder(Base):
     delivery_date = Column(Date, comment="预计交货日期")
     status = Column(String(20), default="draft", comment="状态: draft/confirmed/delivered/cancelled")
     total_amount = Column(Numeric(12, 2), default=0, comment="含税总金额")
+    purchase_order_id = Column(Integer, ForeignKey("purchase_order.id"), index=True, nullable=True, comment="关联采购单ID")
     remark = Column(Text, comment="备注")
     created_by = Column(Integer, ForeignKey("sys_user.id"), index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     customer = relationship("Customer")
+    purchase_order = relationship("PurchaseOrder", backref="sales_orders")
     items = relationship("SalesOrderItem", back_populates="order", cascade="all, delete-orphan")
 
 

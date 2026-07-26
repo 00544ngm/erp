@@ -163,6 +163,7 @@ export interface SalesOrder {
   customer_name?: string
   order_date: string
   delivery_date?: string
+  purchase_order_id?: number
   status: 'draft' | 'confirmed' | 'delivered' | 'cancelled'
   total_amount?: number
   remark?: string

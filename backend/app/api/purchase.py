@@ -11,6 +11,7 @@ from app.models.common import Supplier
 from app.models.finance import Payable
 from app.models.inventory import StockEntry, Warehouse
 from app.models.purchase import PurchaseOrder, PurchaseOrderItem
+from app.models.sale import SalesOrder
 from app.schemas import StatusUpdate, MsgResponse, StatusMsgResponse, PaginatedResponse
 from app.schemas.purchase import PurchaseOrderCreate, PurchaseOrderFullOut, ImportPreviewResponse
 from app.services.excel_import import parse_workbook, resolve_item_id, get_or_create_item
@@ -43,6 +44,9 @@ def list_orders(
         )
     if status:
         query = query.filter(PurchaseOrder.status == status)
+    else:
+        # 默认不显示已取消的订单
+        query = query.filter(PurchaseOrder.status != "cancelled")
     if date_from:
         query = query.filter(PurchaseOrder.order_date >= date.fromisoformat(date_from))
     if date_to:
@@ -288,8 +292,8 @@ def delete_order(order_id: int, request: Request, db: Session = Depends(get_db),
     order = db.query(PurchaseOrder).filter(PurchaseOrder.id == order_id).first()
     if not order:
         raise HTTPException(404, "订单不存在")
-    if order.status != "draft":
-        raise HTTPException(400, "只能删除草稿状态的订单")
+    if order.status not in ("draft", "cancelled"):
+        raise HTTPException(400, "只能删除草稿或已取消的订单")
     db.delete(order)
     log_audit(db, user, "delete", "purchase_order", order_id, f"删除采购单 {order.order_no}", ip_address=request.client.host if request.client else None)
     db.commit()
@@ -307,6 +311,41 @@ def update_order_status(order_id: int, data: StatusUpdate, request: Request, db:
     new_status = data.status
     if new_status not in ("draft", "confirmed", "received", "cancelled"):
         raise HTTPException(400, f"无效状态: {new_status}")
+
+    # 已入库 → 已取消：级联撤销（需先检查关联销售单）
+    if old_status == "received" and new_status == "cancelled":
+        active_sales = db.query(SalesOrder).filter(
+            SalesOrder.purchase_order_id == order.id,
+            SalesOrder.status != "cancelled",
+        ).count()
+        if active_sales > 0:
+            raise HTTPException(400, f"该采购单关联的销售单尚未全部撤销（{active_sales} 单未撤销），请先撤销所有关联销售单")
+
+        # 1. 创建反向出库冲销入库记录
+        for item in order.items:
+            if item.warehouse_id:
+                entry_no = f"REV{order.order_no}-{item.id}"
+                exists_entry = db.query(StockEntry).filter(StockEntry.entry_no == entry_no).first()
+                if exists_entry:
+                    continue
+                entry = StockEntry(
+                    entry_no=entry_no,
+                    entry_type="outbound",
+                    warehouse_id=item.warehouse_id,
+                    item_id=item.item_id,
+                    quantity=-(item.actual_weight or 0),
+                    unit="kg",
+                    ref_order_type="purchase_reverse",
+                    ref_order_id=order.id,
+                )
+                db.add(entry)
+        # 2. 删除关联的应付款
+        db.query(Payable).filter(Payable.order_id == order.id).delete()
+        order.status = new_status
+        db.commit()
+        log_audit(db, user, "cancelled", "purchase_order", order_id, f"撤销采购单 {order.order_no}（级联：已冲销库存/应付款）", ip_address=request.client.host if request.client else None)
+        db.commit()
+        return {"msg": "ok", "status": new_status}
 
     # 禁止从终端状态回流
     if old_status in ("cancelled", "received"):

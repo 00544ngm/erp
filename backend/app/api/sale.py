@@ -10,6 +10,7 @@ from app.auth import get_current_user, require_permission
 from app.models import User
 from app.models.common import Customer
 from app.models.finance import Receivable
+from app.models.freight import FreightSettlement
 from app.models.inventory import StockEntry, Warehouse
 from app.models.sale import SalesOrder, SalesOrderItem
 from app.schemas import StatusUpdate, MsgResponse, StatusMsgResponse, PaginatedResponse
@@ -44,6 +45,9 @@ def list_orders(
         )
     if status:
         query = query.filter(SalesOrder.status == status)
+    else:
+        # 默认不显示已取消的订单
+        query = query.filter(SalesOrder.status != "cancelled")
     if date_from:
         query = query.filter(SalesOrder.order_date >= date.fromisoformat(date_from))
     if date_to:
@@ -109,6 +113,7 @@ def create_order(order: SalesOrderCreate, request: Request, db: Session = Depend
         customer_id=order.customer_id,
         order_date=order.order_date,
         delivery_date=order.delivery_date,
+        purchase_order_id=order.purchase_order_id,
         remark=order.remark,
         status="draft",
     )
@@ -181,6 +186,7 @@ def update_order(order_id: int, order: SalesOrderCreate, request: Request, db: S
     db_order.customer_id = order.customer_id
     db_order.order_date = order.order_date
     db_order.delivery_date = order.delivery_date
+    db_order.purchase_order_id = order.purchase_order_id
     db_order.remark = order.remark
 
     # 删除旧明细
@@ -244,8 +250,8 @@ def delete_order(order_id: int, request: Request, db: Session = Depends(get_db),
     order = db.query(SalesOrder).filter(SalesOrder.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
-    if order.status != "draft":
-        raise HTTPException(400, "只能删除草稿状态的订单")
+    if order.status not in ("draft", "cancelled"):
+        raise HTTPException(400, "只能删除草稿或已取消的订单")
     db.delete(order)
     log_audit(db, user, "delete", "sales_order", order_id, f"删除销售单 {order.order_no}", ip_address=request.client.host if request.client else None)
     db.commit()
@@ -265,9 +271,39 @@ def update_order_status(order_id: int, data: StatusUpdate, request: Request, db:
 
     old_status = order.status
 
+    # 已发货 → 已取消：级联撤销
+    if old_status == "delivered" and new_status == "cancelled":
+        # 1. 删除关联的费用结算
+        db.query(FreightSettlement).filter(FreightSettlement.sales_order_id == order.id).delete()
+        # 2. 创建反向入库冲销出库记录
+        for item in order.items:
+            if item.warehouse_id:
+                entry_no = f"REV{order.order_no}-{item.id}"
+                exists_entry = db.query(StockEntry).filter(StockEntry.entry_no == entry_no).first()
+                if exists_entry:
+                    continue
+                entry = StockEntry(
+                    entry_no=entry_no,
+                    entry_type="inbound",
+                    warehouse_id=item.warehouse_id,
+                    item_id=item.item_id,
+                    quantity=abs(item.actual_weight or 0),
+                    unit="kg",
+                    ref_order_type="sale_reverse",
+                    ref_order_id=order.id,
+                )
+                db.add(entry)
+        # 3. 删除关联的应收款
+        db.query(Receivable).filter(Receivable.order_id == order.id).delete()
+        order.status = new_status
+        db.commit()
+        log_audit(db, user, "cancelled", "sales_order", order_id, f"撤销销售单 {order.order_no}（级联：已冲销库存/费用结算/应收款）", ip_address=request.client.host if request.client else None)
+        db.commit()
+        return {"msg": "ok", "status": new_status}
+
     # 禁止从终端状态回流
     if old_status in ("cancelled", "delivered"):
-        raise HTTPException(400, f"已{'取消' if old_status == 'cancelled' else '发货'}的订单无法变更状态")
+        raise HTTPException(400, f"已{'取消' if old_status == 'cancelled' else '发货'}的订单只能撤销，无法变更到其他状态")
     # 禁止从已确认回退到草稿
     if old_status == "confirmed" and new_status == "draft":
         raise HTTPException(400, "已确认的订单无法回退到草稿状态")
@@ -375,6 +411,7 @@ def _format_order(order: SalesOrder) -> dict:
         "customer_name": customer_name,
         "order_date": order.order_date,
         "delivery_date": order.delivery_date,
+        "purchase_order_id": order.purchase_order_id,
         "status": order.status,
         "total_amount": order.total_amount,
         "remark": order.remark,

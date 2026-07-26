@@ -319,7 +319,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link @click="viewOrder(row)">查看</el-button>
             <el-popconfirm
@@ -343,7 +343,14 @@
             >
               <template #reference><el-button type="danger" link>取消</el-button></template>
             </el-popconfirm>
-            <el-popconfirm v-if="row.status === 'draft'" title="确定删除该销售单？" @confirm="deleteOrder(row)">
+            <el-popconfirm
+              v-if="row.status === 'delivered'"
+              title="撤销将自动冲销库存、费用结算和应收款，确定继续？"
+              @confirm="updateStatus(row, 'cancelled')"
+            >
+              <template #reference><el-button type="danger" link>撤销</el-button></template>
+            </el-popconfirm>
+            <el-popconfirm v-if="row.status === 'draft' || row.status === 'cancelled'" title="确定删除该销售单？" @confirm="deleteOrder(row)">
               <template #reference><el-button type="danger" link>删除</el-button></template>
             </el-popconfirm>
           </template>

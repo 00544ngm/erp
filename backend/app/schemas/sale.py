@@ -54,6 +54,7 @@ class SalesOrderCreate(BaseModel):
     customer_id: int
     order_date: date
     delivery_date: Optional[date] = None
+    purchase_order_id: Optional[int] = None
     remark: Optional[str] = None
     items: list[SalesOrderItemCreate]
 
@@ -63,6 +64,7 @@ class SalesOrderOut(BaseModel):
     order_no: str
     customer_id: int
     order_date: date
+    purchase_order_id: Optional[int] = None
     status: str
     total_amount: float
     remark: Optional[str] = None
@@ -86,6 +88,7 @@ class SalesOrderFullOut(BaseModel):
     customer_name: Optional[str] = None
     order_date: date
     delivery_date: Optional[date] = None
+    purchase_order_id: Optional[int] = None
     status: str
     total_amount: Optional[float] = None
     remark: Optional[str] = None

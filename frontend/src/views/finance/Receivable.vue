@@ -34,7 +34,7 @@
         >重置</el-button
       >
     </div>
-    <el-table v-loading="loading" :data="list" border stripe @row-click="showDetail">
+    <el-table v-loading="loading" :data="list" border stripe show-summary :summary-method="summaryMethod" @row-click="showDetail">
       <el-table-column prop="voucher_no" label="单据号" width="150" />
       <el-table-column prop="customer_name" label="客户" min-width="120" />
       <el-table-column prop="order_no" label="关联订单" width="150" />
@@ -147,6 +147,9 @@ import type { Receivable, SalesOrder, DateRange } from '@/types'
 
 const list = ref<Receivable[]>([])
 const loading = ref(false)
+const sumTotalAmount = ref(0)
+const sumPaidAmount = ref(0)
+const sumBalance = ref(0)
 const payDialog = ref(false)
 const paying = ref(false)
 const payRow = ref<Receivable | null>(null)
@@ -164,6 +167,24 @@ const page = ref(1)
 const pageSize = ref(20)
 const total = ref(0)
 
+function summaryMethod({ columns }: { columns: { property: string }[] }) {
+  const sums: (string | number)[] = []
+  columns.forEach((col) => {
+    if (!col.property) {
+      sums.push('合计')
+    } else if (col.property === 'total_amount') {
+      sums.push(`¥${sumTotalAmount.value.toFixed(2)}`)
+    } else if (col.property === 'paid_amount') {
+      sums.push(`¥${sumPaidAmount.value.toFixed(2)}`)
+    } else if (col.property === 'balance') {
+      sums.push(`¥${sumBalance.value.toFixed(2)}`)
+    } else {
+      sums.push('')
+    }
+  })
+  return sums
+}
+
 function applyFilter() {
   page.value = 1
   fetch()
@@ -179,9 +200,12 @@ async function fetch() {
       params.date_from = searchDateRange.value[0].toISOString().slice(0, 10)
       params.date_to = searchDateRange.value[1].toISOString().slice(0, 10)
     }
-    const res = await api.get('/finance/receivable', { params }) as { data: Receivable[]; total: number }
+    const res = await api.get('/finance/receivable', { params }) as { data: Receivable[]; total: number; sum_total_amount?: number; sum_paid_amount?: number; sum_balance?: number }
     list.value = res.data || []
     total.value = res.total || 0
+    sumTotalAmount.value = res.sum_total_amount ?? 0
+    sumPaidAmount.value = res.sum_paid_amount ?? 0
+    sumBalance.value = res.sum_balance ?? 0
   } catch (e: unknown) {
     ElMessage.error(getErrMsg(e, '获取应收款列表失败'))
   } finally {

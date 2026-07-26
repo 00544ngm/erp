@@ -97,7 +97,7 @@ def get_summary(db: Session = Depends(get_db),
     }
 
 
-@router.get("/receivable", response_model=PaginatedResponse[ReceivableOut])
+@router.get("/receivable")
 def list_receivable(
     keyword: Optional[str] = None,
     status: Optional[str] = None,
@@ -108,25 +108,37 @@ def list_receivable(
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("finance.view")),
 ):
-    q = db.query(Receivable).options(
-        joinedload(Receivable.customer),
-        joinedload(Receivable.sales_order),
-    )
-
+    # 基础过滤条件（不含 joinedload，用于求和）
+    base = db.query(Receivable)
     if keyword:
         like = f"%{keyword}%"
         cust_ids = [c.id for c in db.query(Customer.id).filter(Customer.name.ilike(like)).all()]
-        q = q.filter(
+        base = base.filter(
             (Receivable.voucher_no.ilike(like)) | Receivable.customer_id.in_(cust_ids)
         )
     if status:
-        q = q.filter(Receivable.status == status)
+        base = base.filter(Receivable.status == status)
     if date_from:
-        q = q.filter(Receivable.due_date >= date.fromisoformat(date_from))
+        base = base.filter(Receivable.due_date >= date.fromisoformat(date_from))
     if date_to:
-        q = q.filter(Receivable.due_date <= date.fromisoformat(date_to))
+        base = base.filter(Receivable.due_date <= date.fromisoformat(date_to))
 
-    q = q.order_by(Receivable.id.desc())
+    # 合计
+    from sqlalchemy import func as sa_func
+    sums = base.with_entities(
+        sa_func.coalesce(sa_func.sum(Receivable.total_amount), 0),
+        sa_func.coalesce(sa_func.sum(Receivable.paid_amount), 0),
+        sa_func.coalesce(sa_func.sum(Receivable.balance), 0),
+    ).first()
+    sum_total_amount = float(sums[0])
+    sum_paid_amount = float(sums[1])
+    sum_balance = float(sums[2])
+
+    # 分页数据（带 joinedload）
+    q = base.options(
+        joinedload(Receivable.customer),
+        joinedload(Receivable.sales_order),
+    ).order_by(Receivable.id.desc())
     total = q.count()
     items = q.offset((page - 1) * page_size).limit(page_size).all()
 
@@ -147,10 +159,10 @@ def list_receivable(
             "remark": r.remark,
             "created_at": r.created_at,
         })
-    return {"data": result, "total": total}
+    return {"data": result, "total": total, "sum_total_amount": sum_total_amount, "sum_paid_amount": sum_paid_amount, "sum_balance": sum_balance}
 
 
-@router.get("/payable", response_model=PaginatedResponse[PayableOut])
+@router.get("/payable")
 def list_payable(
     keyword: Optional[str] = None,
     status: Optional[str] = None,
@@ -161,25 +173,36 @@ def list_payable(
     db: Session = Depends(get_db),
     user: User = Depends(require_permission("finance.view")),
 ):
-    q = db.query(Payable).options(
-        joinedload(Payable.supplier),
-        joinedload(Payable.purchase_order),
-    )
-
+    base = db.query(Payable)
     if keyword:
         like = f"%{keyword}%"
         supp_ids = [s.id for s in db.query(Supplier.id).filter(Supplier.name.ilike(like)).all()]
-        q = q.filter(
+        base = base.filter(
             (Payable.voucher_no.ilike(like)) | Payable.supplier_id.in_(supp_ids)
         )
     if status:
-        q = q.filter(Payable.status == status)
+        base = base.filter(Payable.status == status)
     if date_from:
-        q = q.filter(Payable.due_date >= date.fromisoformat(date_from))
+        base = base.filter(Payable.due_date >= date.fromisoformat(date_from))
     if date_to:
-        q = q.filter(Payable.due_date <= date.fromisoformat(date_to))
+        base = base.filter(Payable.due_date <= date.fromisoformat(date_to))
 
-    q = q.order_by(Payable.id.desc())
+    # 合计
+    from sqlalchemy import func as sa_func
+    sums = base.with_entities(
+        sa_func.coalesce(sa_func.sum(Payable.total_amount), 0),
+        sa_func.coalesce(sa_func.sum(Payable.paid_amount), 0),
+        sa_func.coalesce(sa_func.sum(Payable.balance), 0),
+    ).first()
+    sum_total_amount = float(sums[0])
+    sum_paid_amount = float(sums[1])
+    sum_balance = float(sums[2])
+
+    # 分页数据
+    q = base.options(
+        joinedload(Payable.supplier),
+        joinedload(Payable.purchase_order),
+    ).order_by(Payable.id.desc())
     total = q.count()
     items = q.offset((page - 1) * page_size).limit(page_size).all()
 
@@ -200,7 +223,7 @@ def list_payable(
             "remark": p.remark,
             "created_at": p.created_at,
         })
-    return {"data": result, "total": total}
+    return {"data": result, "total": total, "sum_total_amount": sum_total_amount, "sum_paid_amount": sum_paid_amount, "sum_balance": sum_balance}
 
 
 @router.post("/receivable/{receivable_id}/pay", response_model=MsgResponse)

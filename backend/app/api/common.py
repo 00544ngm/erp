@@ -12,6 +12,11 @@ from app.database import get_db
 from app.auth import hash_password, verify_password, create_access_token, get_current_user, require_permission, get_user_permissions
 from app.models import User
 from app.models.common import Customer, Supplier, DictEntry
+from app.models.inventory import StockEntry
+from app.models.finance import Payable, Receivable
+from app.models.freight import FreightSettlement
+from app.models.purchase import PurchaseOrder, PurchaseOrderItem
+from app.models.sale import SalesOrder, SalesOrderItem
 from app.schemas import LoginRequest, Token, MsgResponse, MsgIdResponse, PaginatedResponse, DataResponse
 from app.schemas.common import CustomerCreate, CustomerUpdate, CustomerOut, SupplierCreate, SupplierUpdate, SupplierOut, DictEntryCreate, DictEntryUpdate, DictEntryOut, DictSeedResponse, UserProfile
 
@@ -142,6 +147,21 @@ _SEEDS = {
     "spec": ["5.75*1500*C", "5.75*1250*C", "20#A*9m", "20#B*9m", "89*4.5*6m", "159*6*6m", "HRB400E 25*9m", "HRB400E 22*9m", "30*2200*L", "40*2200*L"],
     "item_name": ["螺纹钢", "线材", "盘螺", "圆钢", "角钢", "槽钢", "工字钢", "H型钢", "中厚板", "热卷", "冷卷", "镀锌卷", "不锈钢板", "无缝管", "焊管", "镀锌管", "方管", "矩形管", "扁钢", "方钢"],
 }
+
+
+@router.post("/reset", response_model=MsgResponse)
+def reset_system(db: Session = Depends(get_db), user: User = Depends(require_permission("system.user"))):
+    """清空所有业务数据，保留基础档案和系统设置"""
+    db.query(StockEntry).delete()
+    db.query(Payable).delete()
+    db.query(Receivable).delete()
+    db.query(FreightSettlement).delete()
+    db.query(SalesOrderItem).delete()
+    db.query(SalesOrder).delete()
+    db.query(PurchaseOrderItem).delete()
+    db.query(PurchaseOrder).delete()
+    db.commit()
+    return {"msg": "ok"}
 
 
 @router.get("/import-template")

@@ -58,8 +58,8 @@
         <el-table-column prop="quantity" label="重量(kg)" width="100">
           <template #default="{ row }">{{ row.quantity }} kg</template>
         </el-table-column>
-        <el-table-column prop="ref_order_type" label="来源" width="80">
-          <template #default="{ row }">{{ row.ref_order_type === 'purchase' ? '采购' : '销售' }}</template>
+        <el-table-column prop="ref_order_type" label="来源" width="90">
+          <template #default="{ row }">{{ refTypeMap[row.ref_order_type] || row.ref_order_type }}</template>
         </el-table-column>
         <el-table-column prop="remark" label="备注" min-width="120" />
         <el-table-column prop="created_at" label="时间" width="170" />
@@ -89,6 +89,12 @@ const detailVisible = ref(false)
 const detailItem = ref<StockItem | null>(null)
 const transactions = ref<StockEntry[]>([])
 const loadingTx = ref(false)
+const refTypeMap: Record<string, string> = {
+  purchase: '采购',
+  sale: '销售',
+  purchase_reverse: '采购冲销',
+  sale_reverse: '销售冲销',
+}
 
 async function fetchStock() {
   loading.value = true
@@ -130,7 +136,7 @@ function exportDetail() {
       { label: '类型', field: 'entry_type', formatter: (v: string) => (v === 'inbound' ? '入库' : '出库') },
       { label: '仓库', field: 'warehouse_name' },
       { label: '重量(kg)', field: 'quantity' },
-      { label: '来源', field: 'ref_order_type', formatter: (v: string) => (v === 'purchase' ? '采购' : '销售') },
+      { label: '来源', field: 'ref_order_type', formatter: (v: string) => refTypeMap[v] || v },
       { label: '备注', field: 'remark' },
       { label: '时间', field: 'created_at' },
     ],
@@ -144,7 +150,7 @@ async function showDetail(row: StockItem) {
   loadingTx.value = true
   try {
     const res = await api.get('/inventory/stock/transactions', {
-      params: { item_id: row.item_id, page_size: 100 },
+      params: { item_id: row.item_id, warehouse_id: row.warehouse_id, page_size: 100 },
     })
     transactions.value = res.data || []
   } catch (e: unknown) {

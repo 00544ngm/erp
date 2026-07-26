@@ -111,6 +111,12 @@ const router = createRouter({
           component: () => import('../views/system/AuditLog.vue'),
           meta: { title: '审计日志' },
         },
+        {
+          path: 'system/reset',
+          name: 'SystemReset',
+          component: () => import('../views/system/SystemReset.vue'),
+          meta: { title: '系统初始化' },
+        },
       ],
     },
   ],

@@ -201,8 +201,12 @@ def get_or_create_item(
     if item_id is not None:
         return item_id
 
-    count = db.query(Item).count()
-    code = f"IMP{count + 1:04d}"
+    max_code = db.query(func.max(Item.code)).filter(Item.code.like("IMP%")).scalar()
+    if max_code:
+        num = int(max_code[3:]) + 1
+    else:
+        num = 1
+    code = f"IMP{num:04d}"
     new_item = Item(
         code=code,
         name=name,

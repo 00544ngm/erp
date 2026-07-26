@@ -60,6 +60,8 @@
           <el-menu-item v-if="store.hasPerm('system.role')" index="/system/roles">角色管理</el-menu-item>
           <el-divider style="border-color: #333; margin: 4px 0" />
           <el-menu-item v-if="store.hasPerm('auditlog.view')" index="/system/audit-log">审计日志</el-menu-item>
+          <el-divider style="border-color: #333; margin: 4px 0" />
+          <el-menu-item v-if="store.hasPerm('system.user')" index="/system/reset">系统初始化</el-menu-item>
         </el-sub-menu>
       </el-menu>
     </el-aside>

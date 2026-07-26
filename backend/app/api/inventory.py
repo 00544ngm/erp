@@ -7,6 +7,8 @@ from app.database import get_db
 from app.auth import get_current_user, require_permission
 from app.models import User
 from app.models.inventory import Item, Warehouse, StockEntry
+from app.models.purchase import PurchaseOrderItem
+from app.models.sale import SalesOrderItem
 from app.schemas import MsgResponse, MsgIdResponse, PaginatedResponse, DataResponse
 from app.schemas.inventory import (
     ItemCreate, ItemUpdate, ItemOut,
@@ -67,6 +69,28 @@ def update_item(item_id: int, data: ItemUpdate, db: Session = Depends(get_db), u
         raise HTTPException(404, "物料不存在")
     for k, v in data.model_dump(exclude_unset=True).items():
         setattr(item, k, v)
+    db.commit()
+    return {"msg": "ok"}
+
+
+@router.delete("/items/{item_id}", response_model=MsgResponse)
+def delete_item(item_id: int, db: Session = Depends(get_db), user: User = Depends(require_permission("inventory.manage"))):
+    item = db.query(Item).filter(Item.id == item_id).first()
+    if not item:
+        raise HTTPException(404, "物料不存在")
+
+    # 检查引用约束
+    stock_cnt = db.query(StockEntry).filter(StockEntry.item_id == item_id).count()
+    po_cnt = db.query(PurchaseOrderItem).filter(PurchaseOrderItem.item_id == item_id).count()
+    so_cnt = db.query(SalesOrderItem).filter(SalesOrderItem.item_id == item_id).count()
+    if stock_cnt or po_cnt or so_cnt:
+        parts = []
+        if stock_cnt: parts.append(f"库存记录 {stock_cnt} 条")
+        if po_cnt: parts.append(f"采购单明细 {po_cnt} 条")
+        if so_cnt: parts.append(f"销售单明细 {so_cnt} 条")
+        raise HTTPException(400, f"该物料已被引用，无法删除（{'，'.join(parts)}）")
+
+    db.delete(item)
     db.commit()
     return {"msg": "ok"}
 
