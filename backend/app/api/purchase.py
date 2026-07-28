@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File
+from sqlalchemy import func, and_
 from sqlalchemy.orm import Session, joinedload
 from typing import Optional
 from datetime import date, timedelta, datetime
@@ -11,11 +12,12 @@ from app.models.common import Supplier
 from app.models.finance import Payable
 from app.models.inventory import StockEntry, Warehouse
 from app.models.purchase import PurchaseOrder, PurchaseOrderItem
-from app.models.sale import SalesOrder
+from app.models.sale import SalesOrder, SalesOrderItem
 from app.schemas import StatusUpdate, MsgResponse, StatusMsgResponse, PaginatedResponse
 from app.schemas.purchase import PurchaseOrderCreate, PurchaseOrderFullOut, ImportPreviewResponse
 from app.services.excel_import import parse_workbook, resolve_item_id, get_or_create_item
 from app.api.audit import log_audit
+from app.services.tax import calc_item_tax
 
 router = APIRouter()
 
@@ -28,6 +30,7 @@ def list_orders(
     date_to: Optional[str] = None,
     page: int = 1,
     page_size: int = 20,
+    exclude_fully_used: bool = False,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user)
 ):
@@ -51,6 +54,40 @@ def list_orders(
         query = query.filter(PurchaseOrder.order_date >= date.fromisoformat(date_from))
     if date_to:
         query = query.filter(PurchaseOrder.order_date <= date.fromisoformat(date_to))
+
+    if exclude_fully_used:
+        # 排除所有明细已被销售单引用完毕的采购单
+        # 计算每个采购单物料已被关联销售单（未取消）引用的数量
+        used = (
+            db.query(
+                SalesOrderItem.item_id,
+                SalesOrder.purchase_order_id,
+                func.sum(SalesOrderItem.quantity).label('used_qty')
+            )
+            .join(SalesOrder)
+            .filter(SalesOrder.status != 'cancelled', SalesOrder.purchase_order_id.isnot(None))
+            .group_by(SalesOrderItem.item_id, SalesOrder.purchase_order_id)
+            .subquery()
+        )
+        # 只要有任意一个物料剩余数量 >0，该采购单就应显示
+        po_with_remaining = (
+            db.query(PurchaseOrderItem.order_id)
+            .outerjoin(
+                used,
+                and_(
+                    used.c.purchase_order_id == PurchaseOrderItem.order_id,
+                    used.c.item_id == PurchaseOrderItem.item_id
+                )
+            )
+            .group_by(PurchaseOrderItem.order_id)
+            .having(
+                func.max(
+                    PurchaseOrderItem.quantity - func.coalesce(used.c.used_qty, 0)
+                ) > 0
+            )
+            .subquery()
+        )
+        query = query.filter(PurchaseOrder.id.in_(po_with_remaining))
 
     query = query.order_by(PurchaseOrder.id.desc())
     total = query.count()
@@ -127,13 +164,7 @@ def create_order(order: PurchaseOrderCreate, request: Request, db: Session = Dep
                 origin=item.item_origin, standard=item.item_standard,
                 theoretical_weight=item.item_theoretical_weight, unit=item.unit or "件",
             )
-        # 自动补算含税金额：如果 taxed_amount 为空但单价和重量都有
-        if item.taxed_amount is None and item.taxed_unit_price is not None and item.total_weight is not None:
-            item.taxed_amount = round(item.taxed_unit_price * item.total_weight, 2)
-        if item.untaxed_amount is None and item.taxed_amount is not None:
-            item.untaxed_amount = round(item.taxed_amount / 1.13, 2)
-        if item.tax_amount is None and item.taxed_amount is not None and item.untaxed_amount is not None:
-            item.tax_amount = round(item.taxed_amount - item.untaxed_amount, 2)
+        calc_item_tax(item)
         db_item = PurchaseOrderItem(
             item_id=resolved_item_id,
             warehouse_id=item.warehouse_id,
@@ -198,12 +229,7 @@ def update_order(order_id: int, order: PurchaseOrderCreate, request: Request, db
                 theoretical_weight=item.item_theoretical_weight, unit=item.unit or "件",
             )
         # 自动补算含税金额
-        if item.taxed_amount is None and item.taxed_unit_price is not None and item.total_weight is not None:
-            item.taxed_amount = round(item.taxed_unit_price * item.total_weight, 2)
-        if item.untaxed_amount is None and item.taxed_amount is not None:
-            item.untaxed_amount = round(item.taxed_amount / 1.13, 2)
-        if item.tax_amount is None and item.taxed_amount is not None and item.untaxed_amount is not None:
-            item.tax_amount = round(item.taxed_amount - item.untaxed_amount, 2)
+        calc_item_tax(item)
         taxed = item.taxed_amount or 0
         total += taxed
         db_item = PurchaseOrderItem(

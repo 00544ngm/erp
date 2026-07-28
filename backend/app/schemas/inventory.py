@@ -13,6 +13,7 @@ class ItemCreate(BaseModel):
     standard: Optional[str] = None
     theoretical_weight: Optional[float] = None
     unit: str
+    min_stock: Optional[float] = None
 
 
 class ItemUpdate(BaseModel):
@@ -24,6 +25,7 @@ class ItemUpdate(BaseModel):
     standard: Optional[str] = None
     theoretical_weight: Optional[float] = None
     unit: Optional[str] = None
+    min_stock: Optional[float] = None
     is_active: Optional[bool] = None
     remark: Optional[str] = None
 
@@ -76,6 +78,8 @@ class StockItemOut(BaseModel):
     warehouse_name: str
     quantity: float
     unit: str
+    min_stock: Optional[float] = None
+    stock_warning: bool = False
 
 
 class StockTransactionOut(BaseModel):

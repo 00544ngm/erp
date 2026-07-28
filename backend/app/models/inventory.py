@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, func, Text, Boolean, ForeignKey
+from sqlalchemy import Column, Integer, String, Float, DateTime, func, Text, Boolean, ForeignKey, Index
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -18,6 +18,7 @@ class Item(Base):
     standard = Column(String(100), comment="标准")
     theoretical_weight = Column(Float, comment="理计单重(kg)")
     unit = Column(String(10), nullable=False, comment="默认单位")
+    min_stock = Column(Float, default=0, comment="最低库存预警值")
     is_active = Column(Boolean, default=True)
     remark = Column(Text)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -39,6 +40,10 @@ class Warehouse(Base):
 class StockEntry(Base):
     """库存事务（入库/出库/盘点）"""
     __tablename__ = "stock_entry"
+
+    __table_args__ = (
+        Index('ix_stock_entry_ref_order', 'ref_order_type', 'ref_order_id'),
+    )
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     entry_no = Column(String(50), unique=True, nullable=False)

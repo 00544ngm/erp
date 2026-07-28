@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>销售单打印预览（旧版）</title>
+<style>
+  @page { size: A4 landscape; margin: 15mm; }
+  body { font-family: "SimSun", serif; margin: 0; padding: 20px; display: flex; justify-content: center; background: #eee; }
+  .page { width: 277mm; background: #fff; padding: 10mm; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+  h1 { text-align: center; font-size: 24pt; margin: 0 0 4px 0; letter-spacing: 8px; }
+  h2 { text-align: center; font-size: 18pt; margin: 0 0 20px 0; font-weight: normal; letter-spacing: 12px; border-bottom: 2px solid #000; padding-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+  td, th { border: 1px solid #000; padding: 4px 6px; text-align: center; }
+  .label { text-align: left; font-weight: bold; background: #f9f9f9; width: 12%; }
+  .left { text-align: left; }
+  .right { text-align: right; }
+  .info-table td { height: 26px; }
+  .sign-table td { height: 28px; }
+  .amount-dash { font-size: 11pt; letter-spacing: 4px; }
+  .total-row td { font-weight: bold; background: #f0f0f0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>上海强恕实业有限公司</h1>
+  <h2>销 售 单</h2>
+
+  <!-- 基本信息 -->
+  <table class="info-table">
+    <tr>
+      <td class="label">单号：</td>
+      <td class="left" style="width:23%">SO20260728134357</td>
+      <td class="label" style="width:10%">日期：</td>
+      <td class="left" style="width:17%">2026-07-28</td>
+      <td class="label" style="width:10%">合同号：</td>
+      <td class="left" style="width:28%"></td>
+    </tr>
+    <tr>
+      <td class="label">客户：</td>
+      <td class="left" colspan="3"></td>
+      <td class="label">交货日期：</td>
+      <td class="left"></td>
+    </tr>
+    <tr>
+      <td class="label">关联采购单：</td>
+      <td class="left" colspan="3"></td>
+      <td class="label">地址电话：</td>
+      <td class="left"></td>
+    </tr>
+  </table>
+
+  <!-- 明细表 -->
+  <table style="margin-top: 10px;">
+    <thead>
+      <tr style="background: #f0f0f0; font-weight: bold;">
+        <th style="width:4%">序号</th>
+        <th style="width:10%">类别</th>
+        <th style="width:11%">品名</th>
+        <th style="width:13%">规格型号</th>
+        <th style="width:7%">材质</th>
+        <th style="width:8%">标准</th>
+        <th style="width:7%">产地</th>
+        <th style="width:5%">数量</th>
+        <th style="width:5%">单位</th>
+        <th style="width:9%">总重量(kg)</th>
+        <th style="width:10%">含税单价(元/kg)</th>
+        <th style="width:10%">含税金额(元)</th>
+        <th style="width:9%">备注</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td>管材</td>
+        <td class="left"></td>
+        <td class="left">φ273*6.5</td>
+        <td>S30408</td>
+        <td>GB/T14976-2025</td>
+        <td>鹏业</td>
+        <td>52</td>
+        <td>支</td>
+        <td class="right">18,000.000</td>
+        <td class="right">18.50</td>
+        <td class="right">333,000.00</td>
+        <td></td>
+      </tr>
+      <tr class="total-row">
+        <td colspan="7" class="left">合计</td>
+        <td>52</td>
+        <td></td>
+        <td class="right">18,000.000</td>
+        <td></td>
+        <td class="right">333,000.00</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- 加工费 & 总计 -->
+  <table style="margin-top: 2px;">
+    <tr>
+      <td class="label">加工费：</td>
+      <td class="left" style="width:20%">¥1,000.00</td>
+      <td class="label" style="width:14%">含税总金额：</td>
+      <td class="right" style="width:22%;font-size:12pt"><strong>¥334,000.00</strong></td>
+      <td class="label" style="width:12%">是否含税：</td>
+      <td class="left" style="width:20%">含税</td>
+    </tr>
+    <tr>
+      <td class="label">金额大写：</td>
+      <td colspan="5" class="left amount-dash">叁拾叁万肆仟元整</td>
+    </tr>
+  </table>
+
+  <!-- 备注 & 送货 -->
+  <table style="margin-top: 2px;">
+    <tr>
+      <td class="label">备注：</td>
+      <td colspan="5" class="left">计价标准：理计&nbsp;&nbsp;&nbsp;&nbsp;仓库：强恕仓库</td>
+    </tr>
+    <tr>
+      <td class="label">送货地址：</td>
+      <td colspan="5" class="left"></td>
+    </tr>
+  </table>
+
+  <!-- 签字区 -->
+  <table class="sign-table" style="margin-top: 16px;">
+    <tr>
+      <td style="width:25%" class="label">送货单位及经手人：</td>
+      <td style="width:25%"></td>
+      <td style="width:25%" class="label">收货单位及经手人：</td>
+      <td style="width:25%"></td>
+    </tr>
+    <tr>
+      <td class="label">销售方签字：</td>
+      <td></td>
+      <td class="label">购货方签字：</td>
+      <td></td>
+    </tr>
+    <tr>
+      <td class="label">日期：</td>
+      <td></td>
+      <td class="label">日期：</td>
+      <td></td>
+    </tr>
+  </table>
+</div>
+</body>
+</html>

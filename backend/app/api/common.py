@@ -1,9 +1,11 @@
 import io
+import time
+from collections import defaultdict
 from typing import Optional
 
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
@@ -22,14 +24,46 @@ from app.schemas.common import CustomerCreate, CustomerUpdate, CustomerOut, Supp
 
 router = APIRouter()
 
+# ─── 登录防暴力破解 ──────────────────────────────────────────
+_LOGIN_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
+_LOGIN_WINDOW = 900  # 15 分钟
+_LOGIN_MAX_ATTEMPTS = 5
+
+
+def _get_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("X-Forwarded-For")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _check_login_rate_limit(ip: str) -> None:
+    now = time.time()
+    attempts = _LOGIN_ATTEMPTS[ip]
+    # 清理超时记录
+    _LOGIN_ATTEMPTS[ip] = [t for t in attempts if now - t < _LOGIN_WINDOW]
+    if len(_LOGIN_ATTEMPTS[ip]) >= _LOGIN_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"登录失败次数过多，请 {_LOGIN_WINDOW // 60} 分钟后再试",
+        )
+
 
 @router.post("/login", response_model=Token)
-def login(req: LoginRequest, db: Session = Depends(get_db)):
+def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    ip = _get_client_ip(request)
+    _check_login_rate_limit(ip)
+
     user = db.query(User).filter(User.username == req.username).first()
     if not user or not verify_password(req.password, user.password_hash):
+        _LOGIN_ATTEMPTS[ip].append(time.time())
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="用户名或密码错误")
+
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="账户已停用")
+
+    # 登录成功，清除该 IP 的失败记录
+    _LOGIN_ATTEMPTS.pop(ip, None)
     access_token = create_access_token(data={"sub": user.id})
     return Token(access_token=access_token)
 
@@ -150,7 +184,7 @@ _SEEDS = {
 
 
 @router.post("/reset", response_model=MsgResponse)
-def reset_system(db: Session = Depends(get_db), user: User = Depends(require_permission("system.user"))):
+def reset_system(db: Session = Depends(get_db), user: User = Depends(require_permission("system.reset"))):
     """清空所有业务数据，保留基础档案和系统设置"""
     db.query(StockEntry).delete()
     db.query(Payable).delete()

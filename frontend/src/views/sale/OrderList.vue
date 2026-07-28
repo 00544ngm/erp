@@ -35,6 +35,11 @@
                   <el-date-picker v-model="form.order_date" type="date" style="width: 100%" />
                 </el-form-item>
               </el-col>
+              <el-col :span="6">
+                <el-form-item label="加工费">
+                  <el-input v-model="form.processing_fee" type="number" min="0" step="0.01" placeholder="可留空" style="width: 100%" />
+                </el-form-item>
+              </el-col>
               <el-col :span="24">
                 <el-form-item label="备注">
                   <el-input v-model="form.remark" type="textarea" :rows="2" />
@@ -232,6 +237,10 @@
           <div style="margin-top: 8px; font-weight: 600; text-align: right">
             合计：总重量 {{ formTotal.weight }} kg
             &nbsp; 含税总金额 ¥{{ formTotal.taxed }}
+            <template v-if="formTotal.processing_fee !== '0.00'">
+              &nbsp; 加工费 ¥{{ formTotal.processing_fee }}
+              &nbsp; 总计 ¥{{ formTotal.grand_total }}
+            </template>
           </div>
         </el-card>
 
@@ -377,7 +386,8 @@
           <el-descriptions-item label="预计交货">{{ currentOrder.delivery_date || '-' }}</el-descriptions-item>
           <el-descriptions-item label="状态">{{ statusMap[currentOrder.status] }}</el-descriptions-item>
           <el-descriptions-item label="含税总金额">¥{{ currentOrder.total_amount?.toFixed(2) }}</el-descriptions-item>
-          <el-descriptions-item label="备注" :span="3">{{ currentOrder.remark || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="加工费">¥{{ (currentOrder.processing_fee || 0).toFixed(2) }}</el-descriptions-item>
+          <el-descriptions-item label="备注" :span="2">{{ currentOrder.remark || '-' }}</el-descriptions-item>
         </el-descriptions>
         <el-table :data="currentOrder.items" border stripe style="margin-top: 16px" max-height="60vh">
           <el-table-column type="index" label="#" width="50" fixed />
@@ -405,11 +415,34 @@
         </el-table>
       </template>
       <template #footer>
+        <el-button @click="doPrint">打印</el-button>
         <el-button @click="exportDetail">导出明细</el-button>
         <el-button v-if="currentOrder?.status === 'draft'" type="warning" @click="editOrder(currentOrder)"
           >编辑</el-button
         >
         <el-button @click="showDetail = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 打印编辑弹窗 -->
+    <el-dialog v-model="showPrintOptions" title="打印设置" width="500px" top="25vh" :close-on-click-modal="false">
+      <el-form label-width="120px">
+        <el-form-item label="项目名称">
+          <el-input v-model="printOptions.project_name" placeholder="选填" />
+        </el-form-item>
+        <el-form-item label="送达地址">
+          <el-input v-model="printOptions.delivery_address" placeholder="选填" />
+        </el-form-item>
+        <el-form-item label="送货单位及经手人">
+          <el-input v-model="printOptions.delivery_person" placeholder="选填" />
+        </el-form-item>
+        <el-form-item label="收货单位及经手人">
+          <el-input v-model="printOptions.receiver_person" placeholder="选填" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showPrintOptions = false">取消</el-button>
+        <el-button type="primary" @click="confirmPrint">确定打印</el-button>
       </template>
     </el-dialog>
 
@@ -517,6 +550,7 @@ import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api, { getErrMsg } from '@/api'
 import { exportToExcel } from '@/utils/exportToExcel'
+import { printSaleOrder } from '@/utils/printSaleOrder'
 import type { SalesOrder, SalesOrderItem, PurchaseOrder, Customer, Warehouse, DictEntry, DateRange, ImportPreviewRow } from '@/types'
 
 const orders = ref<SalesOrder[]>([])
@@ -550,14 +584,22 @@ const form = ref<{
   customer_id: number | null
   order_date: string
   delivery_date?: string | null
+  purchase_order_id?: number | null
+  processing_fee?: number | null
   items: SalesOrderItem[]
   remark: string
-}>({ customer_id: null, order_date: new Date().toISOString().slice(0, 10), items: [], remark: '' })
+}>({ customer_id: null, order_date: new Date().toISOString().slice(0, 10), purchase_order_id: null, processing_fee: null, items: [], remark: '' })
 
-const formTotal = computed(() => ({
-  weight: form.value.items.reduce((s: number, r) => s + (r.total_weight || 0), 0).toFixed(3),
-  taxed: form.value.items.reduce((s: number, r) => s + (r.taxed_amount || 0), 0).toFixed(2),
-}))
+const formTotal = computed(() => {
+  const itemsTotal = form.value.items.reduce((s: number, r) => s + (r.taxed_amount || 0), 0)
+  const fee = Number(form.value.processing_fee || 0)
+  return {
+    weight: form.value.items.reduce((s: number, r) => s + (r.total_weight || 0), 0).toFixed(3),
+    taxed: itemsTotal.toFixed(2),
+    processing_fee: fee.toFixed(2),
+    grand_total: (itemsTotal + fee).toFixed(2),
+  }
+})
 
 const showPurchaseImport = ref(false)
 const purchaseOrders = ref<PurchaseOrder[]>([])
@@ -693,7 +735,7 @@ function openPurchaseImport() {
 async function fetchPurchaseOrders() {
   loadingPO.value = true
   try {
-    const params: Record<string, string | number | undefined> = { status: 'received', page: poPage.value, page_size: 20 }
+    const params: Record<string, string | number | undefined> = { status: 'received', page: poPage.value, page_size: 20, exclude_fully_used: true }
     if (poKeyword.value) params.keyword = poKeyword.value
     const res = await api.get('/purchase/orders', { params }) as { data: PurchaseOrder[]; total: number }
     purchaseOrders.value = res.data.map((o: PurchaseOrder) => ({ ...o, item_count: o.items?.length || 0 }))
@@ -708,6 +750,7 @@ function importFromPurchase(po: PurchaseOrder) {
     ElMessage.warning('该采购单没有明细')
     return
   }
+  form.value.purchase_order_id = po.id
   for (const i of po.items) {
     form.value.items.push({
       item_id: i.item_id,
@@ -765,6 +808,7 @@ function exportExcel() {
       { label: '单据号', field: 'order_no' },
       { label: '客户', field: 'customer_name' },
       { label: '日期', field: 'order_date' },
+      { label: '加工费', field: 'processing_fee', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
       { label: '含税总金额', field: 'total_amount', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
       { label: '明细行数', field: 'item_count' },
       { label: '状态', field: 'status', formatter: (v: string) => statusMap[v] || v },
@@ -773,11 +817,35 @@ function exportExcel() {
   )
 }
 
+function doPrint() {
+  if (!currentOrder.value) return
+  printOptions.value = {
+    project_name: '',
+    delivery_address: '',
+    delivery_person: '',
+    receiver_person: '',
+  }
+  showPrintOptions.value = true
+}
+
+function confirmPrint() {
+  if (!currentOrder.value) return
+  showPrintOptions.value = false
+  printSaleOrder(currentOrder.value, { ...printOptions.value })
+}
+
 function exportDetail() {
   if (!currentOrder.value) return
+  const items = (currentOrder.value.items || []).map(i => ({
+    ...i,
+    _processing_fee: currentOrder.value?.processing_fee ?? 0,
+    _total_amount: currentOrder.value?.total_amount ?? 0,
+  }))
   exportToExcel(
-    currentOrder.value.items || [],
+    items,
     [
+      { label: '加工费', field: '_processing_fee', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
+      { label: '含税总金额', field: '_total_amount', formatter: (v: number) => `¥${(v || 0).toFixed(2)}` },
       { label: '类别', field: 'item_category' },
       { label: '品名', field: 'item_name' },
       { label: '规格', field: 'item_spec' },
@@ -816,6 +884,8 @@ function editOrder(row: SalesOrder) {
   form.value = {
     customer_id: row.customer_id,
     order_date: row.order_date,
+    purchase_order_id: row.purchase_order_id ?? null,
+    processing_fee: row.processing_fee ?? null,
     remark: row.remark || '',
     items: (row.items || []).map((i: SalesOrderItem) => ({
       item_id: i.item_id,
@@ -874,6 +944,8 @@ async function saveOrder() {
       customer_id: form.value.customer_id,
       order_date: fmt(form.value.order_date),
       delivery_date: form.value.delivery_date ? fmt(form.value.delivery_date) : null,
+      purchase_order_id: form.value.purchase_order_id || null,
+      processing_fee: form.value.processing_fee ? Number(form.value.processing_fee) : null,
       remark: form.value.remark || '',
       items: form.value.items,
     }
@@ -884,7 +956,7 @@ async function saveOrder() {
     }
     showForm.value = false
     editId.value = null
-    form.value = { customer_id: null, order_date: new Date().toISOString().slice(0, 10), items: [], remark: '' }
+    form.value = { customer_id: null, order_date: new Date().toISOString().slice(0, 10), purchase_order_id: null, processing_fee: null, items: [], remark: '' }
     fetchOrders()
   } catch (e: unknown) {
     const detail = (e as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail
@@ -903,12 +975,21 @@ function openForm() {
 function cancelForm() {
   showForm.value = false
   editId.value = null
-  form.value = { customer_id: null, order_date: new Date().toISOString().slice(0, 10), items: [], remark: '' }
+  form.value = { customer_id: null, order_date: new Date().toISOString().slice(0, 10), purchase_order_id: null, processing_fee: null, items: [], remark: '' }
   resetItemForm()
 }
 
 const showDetail = ref(false)
 const currentOrder = ref<SalesOrder | null>(null)
+
+// ─── 打印 ────────────────────────────────────────────
+const showPrintOptions = ref(false)
+const printOptions = ref({
+  project_name: '',
+  delivery_address: '',
+  delivery_person: '',
+  receiver_person: '',
+})
 
 // ─── 导入 Excel ──────────────────────────────────────────
 const showImport = ref(false)

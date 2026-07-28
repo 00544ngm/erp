@@ -148,6 +148,7 @@ def list_stock(
         Item.spec.label("item_spec"),
         Item.category.label("item_category"),
         Item.material.label("item_material"),
+        Item.min_stock,
         StockEntry.warehouse_id,
         Warehouse.name.label("warehouse_name"),
         func.sum(StockEntry.quantity).label("quantity"),
@@ -166,10 +167,12 @@ def list_stock(
 
     rows = query.group_by(
         StockEntry.item_id, Item.code, Item.name, Item.spec, Item.category, Item.material,
-        StockEntry.warehouse_id, Warehouse.name, StockEntry.unit,
+        Item.min_stock, StockEntry.warehouse_id, Warehouse.name, StockEntry.unit,
     ).all()
     result = []
     for r in rows:
+        qty = float(r.quantity)
+        min_stock = float(r.min_stock) if r.min_stock else 0
         result.append({
             "item_id": r.item_id,
             "item_code": r.item_code,
@@ -179,8 +182,10 @@ def list_stock(
             "item_material": r.item_material,
             "warehouse_id": r.warehouse_id,
             "warehouse_name": r.warehouse_name,
-            "quantity": float(r.quantity),
+            "quantity": qty,
             "unit": r.unit,
+            "min_stock": min_stock if min_stock > 0 else None,
+            "stock_warning": min_stock > 0 and qty < min_stock,
         })
     return {"data": result, "total": len(result)}
 

@@ -68,6 +68,7 @@ async def lifespan(app: FastAPI):
             "inventory.manage": "管理物料/仓库",
             "system.user": "用户管理",
             "system.role": "角色管理",
+            "system.reset": "系统初始化",
             "system.dict": "数据字典管理",
             "auditlog.view": "查看审计日志",
         }

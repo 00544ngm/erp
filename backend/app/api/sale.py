@@ -17,6 +17,7 @@ from app.schemas import StatusUpdate, MsgResponse, StatusMsgResponse, PaginatedR
 from app.schemas.sale import SalesOrderCreate, SalesOrderFullOut, ImportPreviewResponse
 from app.services.excel_import import parse_workbook, resolve_item_id, get_or_create_item
 from app.api.audit import log_audit
+from app.services.tax import calc_item_tax
 
 router = APIRouter()
 
@@ -114,6 +115,7 @@ def create_order(order: SalesOrderCreate, request: Request, db: Session = Depend
         order_date=order.order_date,
         delivery_date=order.delivery_date,
         purchase_order_id=order.purchase_order_id,
+        processing_fee=order.processing_fee,
         remark=order.remark,
         status="draft",
     )
@@ -130,13 +132,7 @@ def create_order(order: SalesOrderCreate, request: Request, db: Session = Depend
                 origin=item.item_origin, standard=item.item_standard,
                 theoretical_weight=item.item_theoretical_weight, unit=item.unit or "件",
             )
-        # 自动补算含税金额
-        if item.taxed_amount is None and item.taxed_unit_price is not None and item.total_weight is not None:
-            item.taxed_amount = round(item.taxed_unit_price * item.total_weight, 2)
-        if item.untaxed_amount is None and item.taxed_amount is not None:
-            item.untaxed_amount = round(item.taxed_amount / 1.13, 2)
-        if item.tax_amount is None and item.taxed_amount is not None and item.untaxed_amount is not None:
-            item.tax_amount = round(item.taxed_amount - item.untaxed_amount, 2)
+        calc_item_tax(item)
         taxed = item.taxed_amount or 0
         total += taxed
         db_item = SalesOrderItem(
@@ -166,7 +162,7 @@ def create_order(order: SalesOrderCreate, request: Request, db: Session = Depend
         )
         db.add(db_item)
 
-    db_order.total_amount = total
+    db_order.total_amount = total + float(order.processing_fee or 0)
     db.flush()
     log_audit(db, user, "create", "sales_order", db_order.id, f"创建销售单 {db_order.order_no}", ip_address=request.client.host if request.client else None)
     db.commit()
@@ -187,6 +183,7 @@ def update_order(order_id: int, order: SalesOrderCreate, request: Request, db: S
     db_order.order_date = order.order_date
     db_order.delivery_date = order.delivery_date
     db_order.purchase_order_id = order.purchase_order_id
+    db_order.processing_fee = order.processing_fee
     db_order.remark = order.remark
 
     # 删除旧明细
@@ -202,13 +199,7 @@ def update_order(order_id: int, order: SalesOrderCreate, request: Request, db: S
                 origin=item.item_origin, standard=item.item_standard,
                 theoretical_weight=item.item_theoretical_weight, unit=item.unit or "件",
             )
-        # 自动补算含税金额
-        if item.taxed_amount is None and item.taxed_unit_price is not None and item.total_weight is not None:
-            item.taxed_amount = round(item.taxed_unit_price * item.total_weight, 2)
-        if item.untaxed_amount is None and item.taxed_amount is not None:
-            item.untaxed_amount = round(item.taxed_amount / 1.13, 2)
-        if item.tax_amount is None and item.taxed_amount is not None and item.untaxed_amount is not None:
-            item.tax_amount = round(item.taxed_amount - item.untaxed_amount, 2)
+        calc_item_tax(item)
         taxed = item.taxed_amount or 0
         total += taxed
         db_item = SalesOrderItem(
@@ -238,7 +229,7 @@ def update_order(order_id: int, order: SalesOrderCreate, request: Request, db: S
         )
         db.add(db_item)
 
-    db_order.total_amount = total
+    db_order.total_amount = total + float(order.processing_fee or 0)
     log_audit(db, user, "update", "sales_order", order_id, f"编辑销售单 {db_order.order_no}", ip_address=request.client.host if request.client else None)
     db.commit()
     return _format_order(db_order)
@@ -403,17 +394,21 @@ def _format_order(order: SalesOrder) -> dict:
             "item_standard": oi.item_standard or (item.standard if item else None),
             "item_theoretical_weight": oi.item_theoretical_weight,
         })
-    customer_name = order.customer.name if order.customer else None
+    customer = order.customer
+    customer_name = customer.name if customer else None
     return {
         "id": order.id,
         "order_no": order.order_no,
         "customer_id": order.customer_id,
         "customer_name": customer_name,
+        "customer_address": customer.address if customer else None,
+        "customer_phone": customer.contact_phone if customer else None,
         "order_date": order.order_date,
         "delivery_date": order.delivery_date,
         "purchase_order_id": order.purchase_order_id,
+        "processing_fee": float(order.processing_fee) if order.processing_fee else None,
         "status": order.status,
-        "total_amount": order.total_amount,
+        "total_amount": float(order.total_amount) if order.total_amount else 0,
         "remark": order.remark,
         "items": items,
     }

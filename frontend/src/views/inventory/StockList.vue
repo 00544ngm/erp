@@ -31,7 +31,13 @@
       <el-table-column prop="item_material" label="材质" width="100" />
       <el-table-column prop="warehouse_name" label="仓库" width="120" />
       <el-table-column prop="quantity" label="库存重量(kg)" width="120">
-        <template #default="{ row }">{{ row.quantity }} kg</template>
+        <template #default="{ row }">
+          <span :style="row.stock_warning ? 'color: #e6a23c; font-weight: bold' : ''">{{ row.quantity }} kg</span>
+          <el-tag v-if="row.stock_warning" type="warning" size="small" style="margin-left: 4px">预警</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="最低库存" width="90">
+        <template #default="{ row }">{{ row.min_stock ?? '-' }}</template>
       </el-table-column>
     </el-table>
 

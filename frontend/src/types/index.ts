@@ -41,6 +41,7 @@ export interface Item {
   standard?: string
   theoretical_weight?: number
   unit: string
+  min_stock?: number
   is_active?: boolean
   remark?: string
 }
@@ -80,6 +81,8 @@ export interface StockItem {
   warehouse_name: string
   quantity: number
   unit: string
+  min_stock?: number
+  stock_warning?: boolean
 }
 
 // ─── 采购单 ────────────────────────────────────────────────
@@ -161,9 +164,12 @@ export interface SalesOrder {
   order_no: string
   customer_id: number
   customer_name?: string
+  customer_address?: string
+  customer_phone?: string
   order_date: string
   delivery_date?: string
   purchase_order_id?: number
+  processing_fee?: number
   status: 'draft' | 'confirmed' | 'delivered' | 'cancelled'
   total_amount?: number
   remark?: string

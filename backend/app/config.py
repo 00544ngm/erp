@@ -1,5 +1,9 @@
+import secrets
+import logging
 from pydantic_settings import BaseSettings
 from pydantic import field_validator
+
+logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
@@ -18,9 +22,12 @@ class Settings(BaseSettings):
     @classmethod
     def check_secret_key(cls, v: str) -> str:
         if not v or v in ("your-secret-key-change-in-production", "change-me"):
-            raise ValueError(
-                "SECRET_KEY 未设置！请在 .env 文件中设置 SECRET_KEY=your-strong-random-key"
+            generated = secrets.token_hex(32)
+            logger.warning(
+                "SECRET_KEY 未设置或使用了默认值，已自动生成随机密钥。"
+                "建议在 .env 文件中设置 SECRET_KEY=%s", generated
             )
+            return generated
         return v
 
     @property

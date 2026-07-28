@@ -106,6 +106,9 @@
                 <el-option v-for="u in dictUnit" :key="u.id" :label="u.label" :value="u.label" />
               </el-select>
             </el-form-item>
+            <el-form-item label="库存预警(kg)">
+              <el-input-number v-model="form.min_stock" :min="0" :precision="1" style="width: 100%" placeholder="0=不预警" />
+            </el-form-item>
           </el-col>
         </el-row>
       </el-form>
@@ -172,6 +175,7 @@ function exportExcel() {
       { label: '产地', field: 'origin' },
       { label: '标准', field: 'standard' },
       { label: '理计单重(kg)', field: 'theoretical_weight' },
+      { label: '库存预警(kg)', field: 'min_stock' },
       { label: '单位', field: 'unit' },
     ],
     `物料_${new Date().toISOString().slice(0, 10)}`,
@@ -197,6 +201,7 @@ function editItem(row: Item) {
     standard: row.standard,
     theoretical_weight: row.theoretical_weight,
     unit: row.unit,
+    min_stock: row.min_stock,
   }
   showDialog.value = true
 }
