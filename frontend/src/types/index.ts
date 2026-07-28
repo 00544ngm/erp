@@ -111,6 +111,7 @@ export interface PurchaseOrderItem {
   item_origin?: string
   item_standard?: string
   item_theoretical_weight?: number
+  processing_fee?: number
   warehouse_name?: string
 }
 

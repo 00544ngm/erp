@@ -17,6 +17,7 @@ class PurchaseOrderItemBase(BaseModel):
     untaxed_unit_price: Optional[float] = None
     untaxed_amount: Optional[float] = None
     tax_amount: Optional[float] = None
+    processing_fee: Optional[float] = 0
     contract_no: Optional[str] = None
     remark: Optional[str] = None
     item_name: Optional[str] = None

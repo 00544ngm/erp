@@ -179,6 +179,7 @@ def create_order(order: PurchaseOrderCreate, request: Request, db: Session = Dep
             untaxed_unit_price=item.untaxed_unit_price,
             untaxed_amount=item.untaxed_amount,
             tax_amount=item.tax_amount,
+            processing_fee=item.processing_fee,
             contract_no=item.contract_no,
             remark=item.remark,
             item_name=item.item_name,
@@ -190,7 +191,7 @@ def create_order(order: PurchaseOrderCreate, request: Request, db: Session = Dep
             item_theoretical_weight=item.item_theoretical_weight,
         )
         db_order.items.append(db_item)
-        total += item.taxed_amount or 0
+        total += (item.taxed_amount or 0) + (item.processing_fee or 0)
 
     db_order.total_amount = total
     db.add(db_order)
@@ -231,7 +232,7 @@ def update_order(order_id: int, order: PurchaseOrderCreate, request: Request, db
         # 自动补算含税金额
         calc_item_tax(item)
         taxed = item.taxed_amount or 0
-        total += taxed
+        total += taxed + (item.processing_fee or 0)
         db_item = PurchaseOrderItem(
             order_id=db_order.id,
             item_id=resolved_item_id,
@@ -247,6 +248,7 @@ def update_order(order_id: int, order: PurchaseOrderCreate, request: Request, db
             untaxed_unit_price=item.untaxed_unit_price,
             untaxed_amount=item.untaxed_amount,
             tax_amount=item.tax_amount,
+            processing_fee=item.processing_fee,
             contract_no=item.contract_no,
             remark=item.remark,
             item_name=item.item_name,
@@ -296,6 +298,7 @@ def _format_order(order: PurchaseOrder) -> dict:
             "item_origin": oi.item_origin or (item.origin if item else None),
             "item_standard": oi.item_standard or (item.standard if item else None),
             "item_theoretical_weight": oi.item_theoretical_weight,
+            "processing_fee": oi.processing_fee,
         })
     supplier_name = order.supplier.name if order.supplier else None
     return {

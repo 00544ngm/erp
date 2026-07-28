@@ -42,6 +42,7 @@ class PurchaseOrderItem(Base):
     untaxed_unit_price = Column(Numeric(12, 2), comment="不含税单价(元/kg)")
     untaxed_amount = Column(Numeric(12, 2), comment="不含税金额")
     tax_amount = Column(Numeric(12, 2), comment="税额")
+    processing_fee = Column(Numeric(12, 2), default=0, comment="加工费(含税)")
     contract_no = Column(String(100), comment="合同号")
     remark = Column(Text, comment="备注")
     # 覆盖物料主数据字段（允许订单级自定义）

@@ -191,7 +191,18 @@
               <el-col :span="4">
                 <el-form-item label="税额">¥{{ (itemForm.tax_amount || 0).toFixed(2) }}</el-form-item>
               </el-col>
-              <el-col :span="5">
+              <el-col :span="4">
+                <el-form-item label="加工费(含税)">
+                  <el-input-number
+                    v-model="itemForm.processing_fee"
+                    :min="0"
+                    :precision="2"
+                    controls-position="right"
+                    style="width: 100%"
+                  />
+                </el-form-item>
+              </el-col>
+              <el-col :span="4">
                 <el-form-item label="合同号">
                   <el-input v-model="itemForm.contract_no" />
                 </el-form-item>
@@ -226,6 +237,7 @@
             <el-table-column prop="total_weight" label="总重(kg)" width="80" />
             <el-table-column prop="taxed_unit_price" label="含税单价" width="90" />
             <el-table-column prop="taxed_amount" label="含税金额" width="90" />
+            <el-table-column prop="processing_fee" label="加工费" width="80" />
             <el-table-column label="操作" width="85" fixed="right">
               <template #default="{ $index }">
                 <el-button type="primary" link @click="editItemRow($index)">编辑</el-button>
@@ -236,6 +248,7 @@
           <div style="margin-top: 8px; font-weight: 600; text-align: right">
             合计：总重量 {{ formTotal.weight }} kg
             &nbsp; 含税总金额 ¥{{ formTotal.taxed }}
+            &nbsp; 含加工费 ¥{{ formTotal.processing_fee }}
           </div>
         </el-card>
       </template>
@@ -363,6 +376,7 @@
           <el-table-column prop="total_weight" label="总重量(kg)" width="100" />
           <el-table-column prop="taxed_unit_price" label="含税单价(元/kg)" width="100" />
           <el-table-column prop="taxed_amount" label="含税金额" width="100" />
+          <el-table-column prop="processing_fee" label="加工费(含税)" width="90" />
           <el-table-column prop="untaxed_unit_price" label="不含税单价(元/kg)" width="110" />
           <el-table-column prop="untaxed_amount" label="不含税金额" width="100" />
           <el-table-column prop="tax_amount" label="税额" width="80" />
@@ -524,6 +538,7 @@ const form = ref<{
 const formTotal = computed(() => ({
   weight: form.value.items.reduce((s: number, r) => s + (r.total_weight || 0), 0).toFixed(3),
   taxed: form.value.items.reduce((s: number, r) => s + (r.taxed_amount || 0), 0).toFixed(2),
+  processing_fee: form.value.items.reduce((s: number, r) => s + (r.processing_fee || 0), 0).toFixed(2),
 }))
 
 const itemForm = ref<Partial<PurchaseOrderItem>>({
@@ -540,6 +555,7 @@ const itemForm = ref<Partial<PurchaseOrderItem>>({
   untaxed_unit_price: 0,
   untaxed_amount: 0,
   tax_amount: 0,
+  processing_fee: 0,
   contract_no: '',
   remark: '',
   item_category: '',
@@ -600,6 +616,7 @@ function resetItemForm() {
     item_origin: '',
     item_standard: '',
     item_theoretical_weight: undefined,
+    processing_fee: 0,
   }
 }
 
@@ -626,6 +643,7 @@ function editItemRow(index: number) {
     'untaxed_unit_price',
     'untaxed_amount',
     'tax_amount',
+    'processing_fee',
     'contract_no',
     'remark',
     'item_name',
@@ -698,6 +716,7 @@ function exportDetail() {
       { label: '总重量(kg)', field: 'total_weight' },
       { label: '含税单价(元/kg)', field: 'taxed_unit_price' },
       { label: '含税金额', field: 'taxed_amount' },
+      { label: '加工费', field: 'processing_fee' },
       { label: '不含税单价(元/kg)', field: 'untaxed_unit_price' },
       { label: '不含税金额', field: 'untaxed_amount' },
       { label: '税额', field: 'tax_amount' },
@@ -746,6 +765,7 @@ function editOrder(row: PurchaseOrder) {
       item_origin: i.item_origin,
       item_standard: i.item_standard,
       item_theoretical_weight: i.item_theoretical_weight,
+      processing_fee: i.processing_fee,
     })),
   }
 }
@@ -896,6 +916,7 @@ async function confirmImport() {
         item_origin: row.item_origin,
         item_standard: row.item_standard,
         item_theoretical_weight: row.item_theoretical_weight,
+        processing_fee: row.processing_fee,
       })),
     }
     await api.post('/purchase/orders', payload)
