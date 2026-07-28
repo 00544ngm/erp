@@ -735,7 +735,7 @@ function openPurchaseImport() {
 async function fetchPurchaseOrders() {
   loadingPO.value = true
   try {
-    const params: Record<string, string | number | undefined> = { status: 'received', page: poPage.value, page_size: 20, exclude_fully_used: true }
+    const params: Record<string, string | number | boolean | undefined> = { status: 'received', page: poPage.value, page_size: 20, exclude_fully_used: true }
     if (poKeyword.value) params.keyword = poKeyword.value
     const res = await api.get('/purchase/orders', { params }) as { data: PurchaseOrder[]; total: number }
     purchaseOrders.value = res.data.map((o: PurchaseOrder) => ({ ...o, item_count: o.items?.length || 0 }))

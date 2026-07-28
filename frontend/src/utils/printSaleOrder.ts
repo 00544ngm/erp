@@ -44,7 +44,6 @@ export function printSaleOrder(order: SalesOrder, opts: PrintOptions = {}) {
   const { project_name, delivery_address, delivery_person, receiver_person } = opts
   const fee = processing_fee || 0
   const grandTotal = (total_amount || 0)
-  const subTotal = grandTotal - fee
 
   const itemRows = (items || []).map((it, idx) => `
     <tr>
